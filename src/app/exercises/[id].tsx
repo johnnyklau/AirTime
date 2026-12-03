@@ -2,12 +2,14 @@ import { useLocalSearchParams, useRouter, useTheme } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 
+import { ClipPlayer } from '@/components/clip-player';
 import { ExerciseForm } from '@/components/exercise-form';
 import {
   deleteExercise,
   editExercise,
   getExercise,
   listRoutinesUsingExercise,
+  getExerciseClip,
   parseExerciseId,
   useDatabase,
 } from '@/core';
@@ -17,9 +19,9 @@ export default function EditExerciseScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { id: idText } = useLocalSearchParams<{ id: string }>();
-  const [exercise] = useState(() => {
+  const [{ exercise, clip }] = useState(() => {
     const id = parseExerciseId(idText);
-    return id ? getExercise(db, id) : undefined;
+    return id ? { exercise: getExercise(db, id), clip: getExerciseClip(db, id) } : {};
   });
 
   if (!exercise) {
@@ -51,6 +53,7 @@ export default function EditExerciseScreen() {
     <ExerciseForm
       initialName={name}
       initialNotes={exercise.notes}
+      media={clip && <ClipPlayer clip={clip} />}
       onSave={(details) => {
         editExercise(db, id, details);
         router.back();

@@ -3,11 +3,12 @@ import { check, index, integer, sqliteTable, text, unique } from 'drizzle-orm/sq
 
 import type { ExerciseId } from './exercises';
 import type { EntryId, RoutineId, Target } from './routines';
+import type { SourceVideoId } from './source-videos';
 
 export const sourceVideos = sqliteTable(
   'source_video',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: integer('id').primaryKey({ autoIncrement: true }).$type<SourceVideoId>(),
     relativePath: text('relative_path').notNull(),
     lengthMs: integer('length_ms').notNull(),
   },
@@ -26,7 +27,9 @@ export const exercises = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }).$type<ExerciseId>(),
     name: text('name').notNull(),
     notes: text('notes').notNull().default(''),
-    sourceVideoId: integer('source_video_id').references(() => sourceVideos.id),
+    sourceVideoId: integer('source_video_id')
+      .$type<SourceVideoId>()
+      .references(() => sourceVideos.id),
     clipStartMs: integer('clip_start_ms'),
     clipEndMs: integer('clip_end_ms'),
     photoRelativePath: text('photo_relative_path'),
