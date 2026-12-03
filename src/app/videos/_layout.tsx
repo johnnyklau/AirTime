@@ -5,6 +5,7 @@ export default function VideosLayout() {
     <Stack>
       <Stack.Screen name="index" options={{ title: 'Videos', headerLargeTitle: true }} />
       <Stack.Screen name="[id]" options={{ title: 'Mark Clips' }} />
+      <Stack.Screen name="clips/[id]" options={{ title: 'Change Clip' }} />
     </Stack>
   );
 }
