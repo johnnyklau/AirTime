@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 
+import type { Clip } from './clips';
 import type { Database } from './database';
 import { exercises } from './schema';
 
@@ -26,11 +27,17 @@ export function parseExerciseId(text: string): ExerciseId | undefined {
 
 export function createExercise(
   db: Database,
-  { name, notes = '' }: { name: ExerciseName; notes?: string },
+  { name, notes = '', clip }: { name: ExerciseName; notes?: string; clip?: Clip },
 ): Exercise {
   return db
     .insert(exercises)
-    .values({ name, notes: notes.trim() })
+    .values({
+      name,
+      notes: notes.trim(),
+      sourceVideoId: clip?.sourceVideoId,
+      clipStartMs: clip?.startMs,
+      clipEndMs: clip?.endMs,
+    })
     .returning(exerciseColumns)
     .get();
 }
