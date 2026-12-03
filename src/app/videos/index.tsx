@@ -2,18 +2,44 @@ import {
   launchImageLibraryAsync,
   UIImagePickerPreferredAssetRepresentationMode,
 } from 'expo-image-picker';
-import { Stack, useRouter, useTheme } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Link, Stack, useFocusEffect, useRouter, useTheme } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
-import { addSourceVideo, useDatabase } from '@/core';
-import { NotEnoughSpaceError, storePickedVideo } from '@/media/media-files';
+import {
+  addSourceVideo,
+  type ClipExercise,
+  deleteSourceVideo,
+  formatClipTime,
+  listSourceVideos,
+  type SourceVideo,
+  useDatabase,
+} from '@/core';
+import { mediaUri, NotEnoughSpaceError, storePickedVideo } from '@/media/media-files';
+
+type ListedVideo = SourceVideo & { exercises: ClipExercise[] };
 
 export default function VideosScreen() {
   const db = useDatabase();
   const router = useRouter();
   const { colors } = useTheme();
   const [adding, setAdding] = useState(false);
+  const [videos, setVideos] = useState<ListedVideo[]>([]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setVideos(listSourceVideos(db));
+    }, [db]),
+  );
 
   async function addVideo() {
     setAdding(true);
@@ -48,6 +74,20 @@ export default function VideosScreen() {
     }
   }
 
+  function confirmDelete(video: ListedVideo) {
+    Alert.alert('Delete this video?', `${affected(video.exercises)}This cannot be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          deleteSourceVideo(db, video.id);
+          setVideos(listSourceVideos(db));
+        },
+      },
+    ]);
+  }
+
   return (
     <>
       <Stack.Toolbar placement="right">
@@ -58,24 +98,93 @@ export default function VideosScreen() {
           onPress={addVideo}
         />
       </Stack.Toolbar>
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        {adding ? (
-          <ActivityIndicator />
-        ) : (
-          <>
-            <Text style={[styles.message, { color: colors.text }]}>
-              Add a video from Photos, then mark each Exercise in it as a Clip.
-            </Text>
-            <Pressable style={styles.button} onPress={addVideo}>
-              <Text style={[styles.buttonText, { color: colors.primary }]}>
-                Add a video from Photos
+      <FlatList
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={styles.list}
+        contentInsetAdjustmentBehavior="automatic"
+        data={videos}
+        keyExtractor={(video) => String(video.id)}
+        ListHeaderComponent={adding ? <ActivityIndicator style={styles.adding} /> : undefined}
+        ListEmptyComponent={
+          adding ? undefined : (
+            <View style={styles.empty}>
+              <Text style={[styles.message, { color: colors.text }]}>
+                Add a video from Photos, then mark each Exercise in it as a Clip.
               </Text>
-            </Pressable>
-          </>
-        )}
-      </View>
+              <Pressable style={styles.addButton} onPress={addVideo}>
+                <Text style={[styles.addButtonText, { color: colors.primary }]}>
+                  Add a video from Photos
+                </Text>
+              </Pressable>
+            </View>
+          )
+        }
+        renderItem={({ item }) => <VideoCard video={item} onDelete={() => confirmDelete(item)} />}
+      />
     </>
   );
+}
+
+function VideoCard({ video, onDelete }: { video: ListedVideo; onDelete: () => void }) {
+  const { colors } = useTheme();
+  const player = useVideoPlayer(mediaUri(video.relativePath), (created) => {
+    created.muted = true;
+  });
+  const text = { color: colors.text };
+  const count = video.exercises.length;
+
+  return (
+    <View style={[styles.card, { backgroundColor: colors.card }]}>
+      <View style={styles.header}>
+        <VideoView
+          player={player}
+          style={styles.thumbnail}
+          contentFit="cover"
+          nativeControls={false}
+        />
+        <View style={styles.headerText}>
+          <Text style={[styles.title, text]}>{formatClipTime(video.lengthMs)} video</Text>
+          <Text style={[styles.subtitle, text]}>
+            {count === 0 ? 'No Clips yet' : `${count} ${count === 1 ? 'Exercise' : 'Exercises'}`}
+          </Text>
+        </View>
+      </View>
+      {video.exercises.map((exercise) => (
+        <Link
+          key={exercise.id}
+          href={{ pathname: '/videos/clips/[id]', params: { id: exercise.id } }}
+          asChild
+        >
+          <Pressable style={[styles.exercise, { borderColor: colors.border }]}>
+            <Text style={[styles.exerciseName, text]} numberOfLines={1}>
+              {exercise.name}
+            </Text>
+            <Text style={[styles.times, text]}>
+              {formatClipTime(exercise.startMs)}–{formatClipTime(exercise.endMs)}
+            </Text>
+          </Pressable>
+        </Link>
+      ))}
+      <View style={[styles.actions, { borderColor: colors.border }]}>
+        <Link href={{ pathname: '/videos/[id]', params: { id: video.id } }} asChild>
+          <Pressable style={styles.action}>
+            <Text style={[styles.actionText, { color: colors.primary }]}>Mark Clips</Text>
+          </Pressable>
+        </Link>
+        <Pressable style={styles.action} onPress={onDelete}>
+          <Text style={[styles.actionText, styles.delete]}>Delete</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** The warning's first sentence, naming each Exercise that loses its Clip. */
+function affected(exercises: ClipExercise[]): string {
+  if (exercises.length === 0) return '';
+  const names = exercises.map((exercise) => `“${exercise.name}”`).join(', ');
+  const their = exercises.length === 1 ? 'its' : 'their';
+  return `${names} will lose ${their} Clip and keep ${their} name, notes and places in Routines. `;
 }
 
 function megabytes(bytes: number): string {
@@ -83,8 +192,30 @@ function megabytes(bytes: number): string {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 },
+  list: { padding: 16, gap: 16 },
+  adding: { marginBottom: 16 },
+  empty: { alignItems: 'center', padding: 32, gap: 16, marginTop: 48 },
   message: { textAlign: 'center', fontSize: 15, opacity: 0.6 },
-  button: { paddingVertical: 12, paddingHorizontal: 16 },
-  buttonText: { fontSize: 17 },
+  addButton: { paddingVertical: 12, paddingHorizontal: 16 },
+  addButtonText: { fontSize: 17 },
+  card: { borderRadius: 12, overflow: 'hidden' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  thumbnail: { width: 56, height: 80, borderRadius: 8, backgroundColor: 'black' },
+  headerText: { flex: 1, gap: 2 },
+  title: { fontSize: 17, fontWeight: '600' },
+  subtitle: { fontSize: 15, opacity: 0.6 },
+  exercise: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  exerciseName: { flex: 1, fontSize: 17 },
+  times: { fontSize: 15, opacity: 0.6, fontVariant: ['tabular-nums'] },
+  actions: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
+  action: { flex: 1, paddingVertical: 12, alignItems: 'center' },
+  actionText: { fontSize: 17 },
+  delete: { color: 'rgb(255, 59, 48)' },
 });
