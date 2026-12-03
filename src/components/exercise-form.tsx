@@ -8,10 +8,17 @@ type Props = {
   initialName?: string;
   initialNotes?: string;
   onSave: (details: { name: ExerciseName; notes: string }) => void;
+  media?: ReactNode;
   children?: ReactNode;
 };
 
-export function ExerciseForm({ initialName = '', initialNotes = '', onSave, children }: Props) {
+export function ExerciseForm({
+  initialName = '',
+  initialNotes = '',
+  onSave,
+  media,
+  children,
+}: Props) {
   const { colors } = useTheme();
   const [nameText, setNameText] = useState(initialName);
   const [notes, setNotes] = useState(initialNotes);
@@ -37,6 +44,7 @@ export function ExerciseForm({ initialName = '', initialNotes = '', onSave, chil
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
+        {media}
         <Text style={[styles.label, { color: colors.text }]}>Name</Text>
         <TextInput
           style={input}
