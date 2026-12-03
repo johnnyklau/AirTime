@@ -3,7 +3,14 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 
 import { ExerciseForm } from '@/components/exercise-form';
-import { deleteExercise, editExercise, getExercise, parseExerciseId, useDatabase } from '@/core';
+import {
+  deleteExercise,
+  editExercise,
+  getExercise,
+  listRoutinesUsingExercise,
+  parseExerciseId,
+  useDatabase,
+} from '@/core';
 
 export default function EditExerciseScreen() {
   const db = useDatabase();
@@ -23,7 +30,11 @@ export default function EditExerciseScreen() {
   const { id, name } = exercise;
 
   function confirmDelete() {
-    Alert.alert(`Delete “${name}”?`, 'This cannot be undone.', [
+    const routines = listRoutinesUsingExercise(db, id)
+      .map((routine) => `“${routine.name}”`)
+      .join(', ');
+    const usedIn = routines ? `It will also be removed from ${routines}. ` : '';
+    Alert.alert(`Delete “${name}”?`, `${usedIn}This cannot be undone.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
