@@ -1,0 +1,30 @@
+import { z } from 'zod';
+
+const positiveWholeNumber = z.number().int().positive();
+
+export const sharedWorkoutStateSchema = z
+  .strictObject({
+    workoutId: z.string().min(1),
+    routineName: z.string(),
+    entries: z
+      .array(
+        z.strictObject({
+          exerciseName: z.string(),
+          targets: z.strictObject({
+            sets: positiveWholeNumber.optional(),
+            reps: positiveWholeNumber.optional(),
+            holdSeconds: positiveWholeNumber.optional(),
+          }),
+        }),
+      )
+      .min(1),
+    position: z.number().int().min(0),
+    lastTapAtMs: z.number().int(),
+    finished: z.boolean(),
+  })
+  .refine((state) => state.position < state.entries.length, {
+    message: 'The position is outside the Entries.',
+    path: ['position'],
+  });
+
+export type SharedWorkoutState = z.infer<typeof sharedWorkoutStateSchema>;
