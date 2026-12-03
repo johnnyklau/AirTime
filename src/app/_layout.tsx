@@ -10,7 +10,7 @@ export default function RootLayout() {
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <DatabaseProvider>
         <NativeTabs>
-          <NativeTabs.Trigger name="index">
+          <NativeTabs.Trigger name="(routines)">
             <NativeTabs.Trigger.Label>Routines</NativeTabs.Trigger.Label>
             <NativeTabs.Trigger.Icon sf="list.bullet" />
           </NativeTabs.Trigger>
