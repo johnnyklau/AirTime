@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "AirTime",
+    "slug": "AirTime",
+    "owner": "feeshsushi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "airtime",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.feeshsushi.AirTime",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "e71c9f1e-492a-44a5-b74b-e58eefc55c1f"
+      }
+    }
+  }
+}
