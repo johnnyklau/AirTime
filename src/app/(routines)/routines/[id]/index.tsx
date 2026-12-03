@@ -1,10 +1,20 @@
+import { uuid } from 'expo';
 import { Link, Stack, useFocusEffect, useLocalSearchParams, useRouter, useTheme } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeTargets } from '@/components/describe-targets';
-import { getRoutine, moveEntry, parseRoutineId, useDatabase } from '@/core';
+import {
+  getRoutine,
+  moveEntry,
+  parseRoutineId,
+  reconcileWorkout,
+  startWorkout,
+  stopWorkout,
+  useDatabase,
+} from '@/core';
+import { workoutStateStore } from '@modules/workout-position';
 
 export default function RoutineScreen() {
   const db = useDatabase();
@@ -23,12 +33,39 @@ export default function RoutineScreen() {
     );
   }
   const params = { id: routine.id };
+  const { name } = routine;
   const last = routine.entries.length - 1;
+
+  function start() {
+    const result = startWorkout(db, workoutStateStore, params.id, {
+      workoutId: uuid.v4(),
+      now: new Date(),
+    });
+    if (result === 'routine-has-no-entries') {
+      Alert.alert('This Routine has no Entries', 'Add an Exercise before you start a Workout.');
+    } else if (result === 'another-workout-running') {
+      const running = reconcileWorkout(workoutStateStore)?.routineName;
+      Alert.alert('A Workout is running', `Stop “${running}” and start “${name}”?`, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Stop and Start',
+          style: 'destructive',
+          onPress: () => {
+            stopWorkout(workoutStateStore);
+            start();
+          },
+        },
+      ]);
+    } else if (result !== 'routine-not-found') {
+      router.push('/workout');
+    }
+  }
 
   return (
     <>
       <Stack.Title>{routine.name}</Stack.Title>
       <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button icon="play.fill" accessibilityLabel="Start Workout" onPress={start} />
         <Stack.Toolbar.Button
           icon="pencil"
           accessibilityLabel="Rename or delete Routine"

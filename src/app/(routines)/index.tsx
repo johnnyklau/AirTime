@@ -1,8 +1,10 @@
 import { Link, Stack, useFocusEffect, useRouter, useTheme } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { listRoutines, useDatabase } from '@/core';
+import { useRunningWorkout } from '@/components/use-running-workout';
+import { listRoutines, type SharedWorkoutState, useDatabase } from '@/core';
 
 function entryCount(count: number) {
   if (count === 0) return 'No Entries';
@@ -14,6 +16,7 @@ export default function RoutinesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [routines, setRoutines] = useState<ReturnType<typeof listRoutines>>([]);
+  const { workout } = useRunningWorkout();
 
   useFocusEffect(
     useCallback(() => {
@@ -34,6 +37,7 @@ export default function RoutinesScreen() {
         style={{ backgroundColor: colors.background }}
         contentInsetAdjustmentBehavior="automatic"
         data={routines}
+        ListHeaderComponent={workout ? <RunningWorkout workout={workout} /> : undefined}
         keyExtractor={(routine) => String(routine.id)}
         ItemSeparatorComponent={() => (
           <View style={[styles.separator, { backgroundColor: colors.border }]} />
@@ -60,7 +64,40 @@ export default function RoutinesScreen() {
   );
 }
 
+function RunningWorkout({ workout }: { workout: SharedWorkoutState }) {
+  const { colors } = useTheme();
+  const entry = workout.entries[workout.position];
+  return (
+    <Link href="/workout" asChild>
+      <Pressable style={[styles.workout, { backgroundColor: colors.primary }]}>
+        <View style={styles.workoutDetails}>
+          <Text style={styles.workoutLabel}>Workout running</Text>
+          <Text style={styles.workoutName} numberOfLines={1}>
+            {workout.routineName}
+          </Text>
+          <Text style={styles.workoutEntry} numberOfLines={1}>
+            {workout.position + 1} of {workout.entries.length} · {entry.exerciseName}
+          </Text>
+        </View>
+        <SymbolView name="chevron.right" size={17} tintColor="white" />
+      </Pressable>
+    </Link>
+  );
+}
+
 const styles = StyleSheet.create({
+  workout: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    margin: 16,
+    padding: 16,
+    borderRadius: 14,
+  },
+  workoutDetails: { flex: 1, gap: 2 },
+  workoutLabel: { color: 'white', fontSize: 13, fontWeight: '600', opacity: 0.8 },
+  workoutName: { color: 'white', fontSize: 20, fontWeight: '700' },
+  workoutEntry: { color: 'white', fontSize: 15, opacity: 0.9 },
   row: { paddingHorizontal: 20, paddingVertical: 12, gap: 2 },
   name: { fontSize: 17 },
   count: { fontSize: 15, opacity: 0.6 },
