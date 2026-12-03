@@ -66,7 +66,7 @@ function routineWith(db: Database, routineName: string, exerciseIds: ExerciseId[
   return id;
 }
 
-/** Leg day: Goblet squat 3 × 12, then Side plank with 2 sets of a 30 second hold, then Chin tuck. */
+/** Leg day: Goblet squat 3 × 12, Side plank 2 sets of a 30 second hold, then Chin tuck. */
 function legDay() {
   const db = createTestDatabase();
   const squat = exercise(db, 'Goblet squat');

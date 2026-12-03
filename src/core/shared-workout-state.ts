@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { ExerciseId } from './exercises';
+
 const positiveWholeNumber = z.number().int().positive();
 
 export const sharedWorkoutStateSchema = z
@@ -10,7 +12,7 @@ export const sharedWorkoutStateSchema = z
     entries: z
       .array(
         z.strictObject({
-          exerciseId: positiveWholeNumber,
+          exerciseId: positiveWholeNumber.transform((id) => id as ExerciseId),
           exerciseName: z.string(),
           targets: z.strictObject({
             sets: positiveWholeNumber.optional(),
