@@ -1,14 +1,18 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { useDatabase } from '@/core';
 import { DatabaseProvider } from '@/database/database-provider';
+import { deleteUnreferencedMedia } from '@/media/media-files';
 
 export default function RootLayout() {
   const scheme = useColorScheme();
   return (
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <DatabaseProvider>
+        <DeleteUnreferencedMedia />
         <NativeTabs>
           <NativeTabs.Trigger name="index">
             <NativeTabs.Trigger.Label>Routines</NativeTabs.Trigger.Label>
@@ -30,4 +34,10 @@ export default function RootLayout() {
       </DatabaseProvider>
     </ThemeProvider>
   );
+}
+
+function DeleteUnreferencedMedia() {
+  const db = useDatabase();
+  useEffect(() => deleteUnreferencedMedia(db), [db]);
+  return null;
 }
