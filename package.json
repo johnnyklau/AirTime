@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "jest",
-    "verify": "npm run typecheck && npm run lint && npm run test",
+    "test:swift": "swift test --package-path modules/workout-position/WorkoutPosition",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run test:swift",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

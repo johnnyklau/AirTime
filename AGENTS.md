@@ -7,6 +7,7 @@ Run `npm run verify` and make it pass. Then do the manual check for what you cha
 - `src/core/`: every rule in `GLOSSARY.md`, the Drizzle schema, and the migrations. It runs under Node in tests, so it imports no `react-native` or `expo-*` code.
 - `src/database/`: opens SQLite on the device with `expo-sqlite` and runs the migrations. Only the root layout uses it.
 - `src/app/`: Expo Router screens. Screens reach data only through `@/core`.
+- `modules/workout-position/`: the only code that changes a Workout's position (`docs/adr/0003-workout-position-has-one-writer.md`). `WorkoutPosition/` is a Swift package with Next and Previous that imports no ActivityKit or WidgetKit. `ios/` and `index.ts` are the Expo native module the app calls. `examples/` holds the shared Workout state JSON files that both the Swift tests and `src/core/shared-workout-state.test.ts` read, so a change to the state's shape changes the Swift types, the Zod schema, and the examples together.
 
 Lint enforces these import rules. Add packages with `npx expo install <package>`, so their versions match the Expo SDK.
 
