@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
 
 import type { ExerciseId } from './exercises';
+import type { EntryId, RoutineId, Target } from './routines';
 
 export const sourceVideos = sqliteTable(
   'source_video',
@@ -56,7 +57,7 @@ export const exercises = sqliteTable(
 export const routines = sqliteTable(
   'routine',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: integer('id').primaryKey({ autoIncrement: true }).$type<RoutineId>(),
     name: text('name').notNull(),
   },
   (t) => [check('routine_name_is_not_blank', sql`trim(${t.name}) <> ''`)],
@@ -65,8 +66,9 @@ export const routines = sqliteTable(
 export const entries = sqliteTable(
   'entry',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: integer('id').primaryKey({ autoIncrement: true }).$type<EntryId>(),
     routineId: integer('routine_id')
+      .$type<RoutineId>()
       .notNull()
       .references(() => routines.id, { onDelete: 'cascade' }),
     exerciseId: integer('exercise_id')
@@ -74,9 +76,9 @@ export const entries = sqliteTable(
       .notNull()
       .references(() => exercises.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
-    sets: integer('sets'),
-    reps: integer('reps'),
-    holdSeconds: integer('hold_seconds'),
+    sets: integer('sets').$type<Target>(),
+    reps: integer('reps').$type<Target>(),
+    holdSeconds: integer('hold_seconds').$type<Target>(),
   },
   (t) => [
     unique('entry_position_in_routine').on(t.routineId, t.position),
