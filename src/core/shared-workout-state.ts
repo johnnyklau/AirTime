@@ -6,9 +6,11 @@ export const sharedWorkoutStateSchema = z
   .strictObject({
     workoutId: z.string().min(1),
     routineName: z.string(),
+    startedAtMs: z.number().int(),
     entries: z
       .array(
         z.strictObject({
+          exerciseId: positiveWholeNumber,
           exerciseName: z.string(),
           targets: z.strictObject({
             sets: positiveWholeNumber.optional(),
