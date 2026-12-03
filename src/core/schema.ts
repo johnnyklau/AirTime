@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
 
+import type { ExerciseId } from './exercises';
+
 export const sourceVideos = sqliteTable(
   'source_video',
   {
@@ -20,7 +22,7 @@ export const sourceVideos = sqliteTable(
 export const exercises = sqliteTable(
   'exercise',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: integer('id').primaryKey({ autoIncrement: true }).$type<ExerciseId>(),
     name: text('name').notNull(),
     notes: text('notes').notNull().default(''),
     sourceVideoId: integer('source_video_id').references(() => sourceVideos.id),
@@ -68,6 +70,7 @@ export const entries = sqliteTable(
       .notNull()
       .references(() => routines.id, { onDelete: 'cascade' }),
     exerciseId: integer('exercise_id')
+      .$type<ExerciseId>()
       .notNull()
       .references(() => exercises.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
