@@ -4,7 +4,12 @@ import { type Database, findUnreferencedMedia } from '@/core';
 
 /** Every media file lives under this folder of the app's document folder, which iCloud backup includes. */
 const mediaFolder = 'media';
-const videosFolder = `${mediaFolder}/videos`;
+
+/** Where each kind of picked file is stored, and the extension it gets when the picker gives none. */
+const storedKinds = {
+  video: { folder: `${mediaFolder}/videos`, fallbackExtension: '.mov' },
+  photo: { folder: `${mediaFolder}/photos`, fallbackExtension: '.jpg' },
+};
 
 export class NotEnoughSpaceError extends Error {
   constructor(
@@ -20,16 +25,31 @@ export function mediaUri(relativePath: string): string {
 }
 
 /**
- * Copies a video the picker exported into app storage under a temporary name, then renames it into
- * place, and returns its path relative to the document folder. Save the Source Video only after this
- * returns. Throws `NotEnoughSpaceError` when the phone has no room for the copy.
+ * Copies a video the picker exported into app storage and returns its path relative to the document
+ * folder. Save the Source Video only after this returns. Throws `NotEnoughSpaceError` when the phone
+ * has no room for the copy.
  */
-export async function storePickedVideo(pickedUri: string): Promise<string> {
+export function storePickedVideo(pickedUri: string): Promise<string> {
+  return storePickedFile(pickedUri, 'video');
+}
+
+/**
+ * Copies a photo the picker exported into app storage and returns its path relative to the document
+ * folder. Save it on the Exercise only after this returns. Throws `NotEnoughSpaceError` when the phone
+ * has no room for the copy.
+ */
+export function storePickedPhoto(pickedUri: string): Promise<string> {
+  return storePickedFile(pickedUri, 'photo');
+}
+
+/** Copies under a temporary name, then renames into place, so a crash leaves only a `.partial` file. */
+async function storePickedFile(pickedUri: string, kind: keyof typeof storedKinds): Promise<string> {
+  const { folder: folderPath, fallbackExtension } = storedKinds[kind];
   const picked = new File(pickedUri);
   const freeBytes = Paths.availableDiskSpace;
   if (picked.size > freeBytes) throw new NotEnoughSpaceError(picked.size, freeBytes);
 
-  const folder = new Directory(Paths.document, videosFolder);
+  const folder = new Directory(Paths.document, folderPath);
   folder.create({ intermediates: true, idempotent: true });
   const name = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   const partial = new File(folder, `${name}.partial`);
@@ -42,10 +62,10 @@ export async function storePickedVideo(pickedUri: string): Promise<string> {
     }
     throw error;
   }
-  const fileName = `${name}${picked.extension.toLowerCase() || '.mov'}`;
+  const fileName = `${name}${picked.extension.toLowerCase() || fallbackExtension}`;
   partial.rename(fileName);
   deleteQuietly(picked);
-  return `${videosFolder}/${fileName}`;
+  return `${folderPath}/${fileName}`;
 }
 
 /**
