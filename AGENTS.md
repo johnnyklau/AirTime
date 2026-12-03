@@ -1,3 +1,15 @@
+## Before you call work done
+
+Run `npm run verify` and make it pass. Then do the manual check for what you changed, as the `verify` skill in `.claude/skills/verify/SKILL.md` describes.
+
+## Code layout
+
+- `src/core/`: every rule in `GLOSSARY.md`, the Drizzle schema, and the migrations. It runs under Node in tests, so it imports no `react-native` or `expo-*` code.
+- `src/database/`: opens SQLite on the device with `expo-sqlite` and runs the migrations. Only the root layout uses it.
+- `src/app/`: Expo Router screens. Screens reach data only through `@/core`.
+
+Lint enforces these import rules. Add packages with `npx expo install <package>`, so their versions match the Expo SDK.
+
 ## Agent skills
 
 ### Issue tracker
