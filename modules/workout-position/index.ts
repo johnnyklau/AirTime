@@ -1,9 +1,11 @@
 import { requireNativeModule } from 'expo';
 
-import { sharedWorkoutStateSchema, type SharedWorkoutState } from '@/core/shared-workout-state';
+import { type SharedWorkoutState, sharedWorkoutStateSchema, type WorkoutStateStore } from '@/core';
 
 type NativeWorkoutPosition = {
   read(): string | null;
+  start(json: string): void;
+  end(): void;
   next(): string | null;
   previous(): string | null;
 };
@@ -14,9 +16,12 @@ function parse(json: string | null): SharedWorkoutState | null {
   return json === null ? null : sharedWorkoutStateSchema.parse(JSON.parse(json));
 }
 
-export function readWorkoutState(): SharedWorkoutState | null {
-  return parse(native.read());
-}
+/** The shared Workout state in App Group storage. Hand it to the Workout operations in `@/core`. */
+export const workoutStateStore: WorkoutStateStore = {
+  read: () => parse(native.read()),
+  start: (state) => native.start(JSON.stringify(state)),
+  end: () => native.end(),
+};
 
 export function next(): SharedWorkoutState | null {
   return parse(native.next());
