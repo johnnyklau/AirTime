@@ -4,13 +4,16 @@ import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 
 import { ClipPlayer } from '@/components/clip-player';
 import { ExerciseForm } from '@/components/exercise-form';
+import { ExercisePhoto } from '@/components/exercise-photo';
 import {
   deleteExercise,
   editExercise,
   getExercise,
   listRoutinesUsingExercise,
   getExerciseClip,
+  getExercisePhoto,
   parseExerciseId,
+  setExercisePhoto,
   useDatabase,
 } from '@/core';
 
@@ -19,10 +22,16 @@ export default function EditExerciseScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { id: idText } = useLocalSearchParams<{ id: string }>();
-  const [{ exercise, clip }] = useState(() => {
+  const [{ exercise, clip, savedPhotoPath = null }] = useState(() => {
     const id = parseExerciseId(idText);
-    return id ? { exercise: getExercise(db, id), clip: getExerciseClip(db, id) } : {};
+    if (!id) return {};
+    return {
+      exercise: getExercise(db, id),
+      clip: getExerciseClip(db, id),
+      savedPhotoPath: getExercisePhoto(db, id) ?? null,
+    };
   });
+  const [photoPath, setPhotoPath] = useState(savedPhotoPath);
 
   if (!exercise) {
     return (
@@ -53,9 +62,16 @@ export default function EditExerciseScreen() {
     <ExerciseForm
       initialName={name}
       initialNotes={exercise.notes}
-      media={clip && <ClipPlayer clip={clip} />}
+      media={
+        clip ? (
+          <ClipPlayer clip={clip} />
+        ) : (
+          <ExercisePhoto photoPath={photoPath} onChange={setPhotoPath} />
+        )
+      }
       onSave={(details) => {
         editExercise(db, id, details);
+        if (photoPath !== savedPhotoPath) setExercisePhoto(db, id, photoPath);
         router.back();
       }}
     >

@@ -22,7 +22,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "AirTime adds the videos you pick from Photos so you can mark Clips in them.",
+          "photosPermission": "AirTime keeps its own copy of the videos and photos you pick, to mark Clips in videos and show photos on Exercises.",
           "cameraPermission": false,
           "microphonePermission": false
         }

@@ -25,9 +25,20 @@ export function parseExerciseId(text: string): ExerciseId | undefined {
   return Number.isSafeInteger(id) && id > 0 ? (id as ExerciseId) : undefined;
 }
 
+/** What shows an Exercise: one Clip, one photo, or neither, never both. */
+export type ExerciseShownBy =
+  | { clip?: Clip; photoPath?: never }
+  | { clip?: never; photoPath?: string };
+
+/** `photoPath` is relative to the app's document folder, such as `media/photos/abc.jpg`. */
 export function createExercise(
   db: Database,
-  { name, notes = '', clip }: { name: ExerciseName; notes?: string; clip?: Clip },
+  {
+    name,
+    notes = '',
+    clip,
+    photoPath,
+  }: { name: ExerciseName; notes?: string } & ExerciseShownBy,
 ): Exercise {
   return db
     .insert(exercises)
@@ -37,6 +48,7 @@ export function createExercise(
       sourceVideoId: clip?.sourceVideoId,
       clipStartMs: clip?.startMs,
       clipEndMs: clip?.endMs,
+      photoRelativePath: photoPath,
     })
     .returning(exerciseColumns)
     .get();
