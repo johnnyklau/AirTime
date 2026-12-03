@@ -1,0 +1,61 @@
+import Foundation
+
+public struct WorkoutState: Codable, Equatable, Sendable {
+    public struct Entry: Codable, Equatable, Sendable {
+        public let exerciseName: String
+        public let targets: Targets
+    }
+
+    public struct Targets: Codable, Equatable, Sendable {
+        public let sets: Int?
+        public let reps: Int?
+        public let holdSeconds: Int?
+    }
+
+    public let workoutId: String
+    public let routineName: String
+    public let entries: [Entry]
+    public private(set) var position: Int
+    public private(set) var lastTapAtMs: Int64
+    public private(set) var finished: Bool
+
+    public mutating func next(at now: Date) {
+        guard !finished else { return }
+        if position == entries.count - 1 {
+            finished = true
+        } else {
+            position += 1
+        }
+        lastTapAtMs = Self.milliseconds(since1970: now)
+    }
+
+    public mutating func previous(at now: Date) {
+        guard !finished else { return }
+        position = max(position - 1, 0)
+        lastTapAtMs = Self.milliseconds(since1970: now)
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        workoutId = try container.decode(String.self, forKey: .workoutId)
+        routineName = try container.decode(String.self, forKey: .routineName)
+        entries = try container.decode([Entry].self, forKey: .entries)
+        position = try container.decode(Int.self, forKey: .position)
+        lastTapAtMs = try container.decode(Int64.self, forKey: .lastTapAtMs)
+        finished = try container.decode(Bool.self, forKey: .finished)
+
+        guard !entries.isEmpty else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .entries, in: container, debugDescription: "A Workout has at least one Entry.")
+        }
+        guard entries.indices.contains(position) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .position, in: container,
+                debugDescription: "Position \(position) is outside the \(entries.count) Entries.")
+        }
+    }
+
+    private static func milliseconds(since1970 date: Date) -> Int64 {
+        Int64((date.timeIntervalSince1970 * 1000).rounded(.down))
+    }
+}
