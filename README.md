@@ -20,6 +20,6 @@ npx expo run:ios
 npm run verify
 ```
 
-`npx expo run:ios` builds the app, installs it on the simulator, and starts the dev server. `npm run verify` runs the type check, lint, and the core tests. CI runs it on every push.
+`npx expo run:ios` builds the app, installs it on the simulator, and starts the dev server. `npm run verify` runs the type check, lint, the core tests, and `swift test` for the Workout position package. CI runs it on every push.
 
 The `ios/` folder is generated from `app.json` and is not in git.

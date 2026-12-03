@@ -40,3 +40,7 @@ yarn-error.*
 # generated native folders (Expo prebuild)
 /ios
 /android
+
+# Swift Package Manager
+.build/
+.swiftpm/
