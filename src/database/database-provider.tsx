@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { prepareConnection, schema } from '@/core/database';
+import { DatabaseContext } from '@/core/database-context';
 import migrations from '@/core/migrations/migrations';
 
 const db = drizzle(openDatabaseSync('airtime.db'), { schema });
@@ -19,7 +20,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       </View>
     );
   }
-  return success ? children : null;
+  return success ? <DatabaseContext value={db}>{children}</DatabaseContext> : null;
 }
 
 const styles = StyleSheet.create({
