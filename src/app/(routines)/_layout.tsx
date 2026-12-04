@@ -1,5 +1,8 @@
 import { Stack } from 'expo-router';
 
+// A link from the widget can open a screen deep in this stack. The Routines list stays underneath.
+export const unstable_settings = { initialRouteName: 'index' };
+
 export default function RoutinesLayout() {
   return (
     <Stack>
@@ -13,6 +16,10 @@ export default function RoutinesLayout() {
       />
       <Stack.Screen name="entries/[id]" options={{ title: 'Entry' }} />
       <Stack.Screen name="workout" options={{ title: 'Workout' }} />
+      <Stack.Screen
+        name="start-workout/[routineId]"
+        options={{ headerShown: false, animation: 'none' }}
+      />
     </Stack>
   );
 }

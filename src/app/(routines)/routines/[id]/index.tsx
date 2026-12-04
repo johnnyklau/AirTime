@@ -2,18 +2,11 @@ import { uuid } from 'expo';
 import { Link, Stack, useFocusEffect, useLocalSearchParams, useRouter, useTheme } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeTargets } from '@/components/describe-targets';
-import {
-  getRoutine,
-  moveEntry,
-  parseRoutineId,
-  reconcileWorkout,
-  startWorkout,
-  stopWorkout,
-  useDatabase,
-} from '@/core';
+import { startWorkoutOrAsk } from '@/components/start-workout';
+import { getRoutine, moveEntry, parseRoutineId, startWorkout, useDatabase } from '@/core';
 import { workoutStateStore } from '@modules/workout-position';
 
 export default function RoutineScreen() {
@@ -37,28 +30,12 @@ export default function RoutineScreen() {
   const last = routine.entries.length - 1;
 
   function start() {
-    const result = startWorkout(db, workoutStateStore, params.id, {
-      workoutId: uuid.v4(),
-      now: new Date(),
-    });
-    if (result === 'routine-has-no-entries') {
-      Alert.alert('This Routine has no Entries', 'Add an Exercise before you start a Workout.');
-    } else if (result === 'another-workout-running') {
-      const running = reconcileWorkout(db, workoutStateStore, new Date())?.routineName;
-      Alert.alert('A Workout is running', `Stop “${running}” and start “${name}”?`, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Stop and Start',
-          style: 'destructive',
-          onPress: () => {
-            stopWorkout(db, workoutStateStore, new Date());
-            start();
-          },
-        },
-      ]);
-    } else if (result !== 'routine-not-found') {
-      router.push('/workout');
-    }
+    startWorkoutOrAsk(
+      db,
+      name,
+      () => startWorkout(db, workoutStateStore, params.id, { workoutId: uuid.v4(), now: new Date() }),
+      () => router.push('/workout'),
+    );
   }
 
   return (
