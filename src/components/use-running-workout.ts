@@ -1,7 +1,6 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { useCallback, useState } from 'react';
 
+import { useRefreshOnFocus } from '@/components/use-refresh-on-focus';
 import { reconcileWorkout, type SharedWorkoutState, useDatabase } from '@/core';
 import { workoutStateStore } from '@modules/workout-position';
 
@@ -20,13 +19,7 @@ export function useRunningWorkout() {
     [db],
   );
 
-  useFocusEffect(reload);
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') reload();
-    });
-    return () => subscription.remove();
-  }, [reload]);
+  useRefreshOnFocus(reload);
 
   return { workout, reload };
 }
