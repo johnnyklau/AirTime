@@ -6,8 +6,10 @@ import {
   createRoutine,
   type Database,
   deleteExercise,
+  deleteRoutine,
   type ExerciseId,
   getRoutine,
+  listHistory,
   moveEntry,
   parseExerciseName,
   parseRoutineName,
@@ -26,28 +28,47 @@ import { createTestDatabase } from './test-database';
 
 const startedAt = new Date('2026-12-03T07:30:00Z');
 const startedAtMs = Date.UTC(2026, 11, 3, 7, 30);
+const minute = 60 * 1000;
+const hour = 60 * minute;
+const later = (ms: number) => new Date(startedAtMs + ms);
 
 /**
  * Keeps the shared state as JSON, as the App Group file does, and parses it on every read.
- * `finishOnLockScreen` stands in for Next on the last Entry from the Live Activity.
+ * `tapOnLockScreen` and `finishOnLockScreen` stand in for Next and Previous from the Live Activity.
+ * `crashOnNextEnd` makes the next `end` throw, as if the app closed just before or just after the
+ * state was cleared.
  */
 function memoryStore() {
   let json: string | null = null;
+  let crashOnEnd: 'before-clearing' | 'after-clearing' | null = null;
   const store: WorkoutStateStore = {
     read: () => (json === null ? null : sharedWorkoutStateSchema.parse(JSON.parse(json))),
     start: (state) => {
       json = JSON.stringify(state);
     },
     end: () => {
+      const crash = crashOnEnd;
+      crashOnEnd = null;
+      if (crash === 'before-clearing') throw new Error('The app closed');
       json = null;
+      if (crash === 'after-clearing') throw new Error('The app closed');
     },
   };
-  function finishOnLockScreen() {
+  function running() {
     const state = store.read();
     if (!state) throw new Error('No Workout is running');
-    json = JSON.stringify({ ...state, position: state.entries.length - 1, finished: true });
+    return state;
   }
-  return { store, finishOnLockScreen };
+  function tapOnLockScreen(position: number, at: Date) {
+    json = JSON.stringify({ ...running(), position, lastTapAtMs: at.getTime() });
+  }
+  function finishOnLockScreen() {
+    json = JSON.stringify({ ...running(), position: running().entries.length - 1, finished: true });
+  }
+  function crashOnNextEnd(when: 'before-clearing' | 'after-clearing') {
+    crashOnEnd = when;
+  }
+  return { store, tapOnLockScreen, finishOnLockScreen, crashOnNextEnd };
 }
 
 function parsed<T>(parse: (text: string) => T | undefined, text: string): T {
@@ -86,7 +107,7 @@ describe('starting a Workout', () => {
 
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
 
-    expect(reconcileWorkout(store)).toEqual({
+    expect(reconcileWorkout(db, store, startedAt)).toEqual({
       workoutId: 'w1',
       routineName: 'Leg day',
       startedAtMs,
@@ -113,7 +134,7 @@ describe('starting a Workout', () => {
     addEntry(db, id, exercise(db, 'Lunge'));
     deleteExercise(db, squat);
 
-    expect(reconcileWorkout(store)).toEqual(started);
+    expect(reconcileWorkout(db, store, startedAt)).toEqual(started);
   });
 
   it('refuses a Routine with no Entries and starts nothing', () => {
@@ -123,7 +144,7 @@ describe('starting a Workout', () => {
     expect(startWorkout(db, store, empty, { workoutId: 'w1', now: startedAt })).toBe(
       'routine-has-no-entries',
     );
-    expect(reconcileWorkout(store)).toBeNull();
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
   });
 
   it('refuses a Routine that no longer exists', () => {
@@ -133,7 +154,7 @@ describe('starting a Workout', () => {
     expect(startWorkout(db, store, gone, { workoutId: 'w1', now: startedAt })).toBe(
       'routine-not-found',
     );
-    expect(reconcileWorkout(store)).toBeNull();
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
   });
 });
 
@@ -146,7 +167,7 @@ describe('one Workout at a time', () => {
     expect(startWorkout(db, store, rehab, { workoutId: 'w2', now: startedAt })).toBe(
       'another-workout-running',
     );
-    expect(reconcileWorkout(store)).toEqual(running);
+    expect(reconcileWorkout(db, store, startedAt)).toEqual(running);
   });
 
   it('starts the new Workout once the running one is stopped', () => {
@@ -154,10 +175,10 @@ describe('one Workout at a time', () => {
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
     const rehab = routineWith(db, 'Rehab', [plank]);
 
-    stopWorkout(store);
+    stopWorkout(db, store, startedAt);
     startWorkout(db, store, rehab, { workoutId: 'w2', now: startedAt });
 
-    expect(reconcileWorkout(store)).toMatchObject({ workoutId: 'w2', routineName: 'Rehab' });
+    expect(reconcileWorkout(db, store, startedAt)).toMatchObject({ workoutId: 'w2', routineName: 'Rehab' });
   });
 
   it('starts the new Workout when the running one already finished on the lock screen', () => {
@@ -168,7 +189,7 @@ describe('one Workout at a time', () => {
 
     startWorkout(db, store, rehab, { workoutId: 'w2', now: startedAt });
 
-    expect(reconcileWorkout(store)).toMatchObject({ workoutId: 'w2', routineName: 'Rehab' });
+    expect(reconcileWorkout(db, store, startedAt)).toMatchObject({ workoutId: 'w2', routineName: 'Rehab' });
   });
 });
 
@@ -179,7 +200,7 @@ describe('ending a Workout', () => {
 
     finishOnLockScreen();
 
-    expect(reconcileWorkout(store)).toBeNull();
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
     expect(store.read()).toBeNull();
   });
 
@@ -187,16 +208,220 @@ describe('ending a Workout', () => {
     const { db, id, store } = legDay();
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
 
-    stopWorkout(store);
+    stopWorkout(db, store, startedAt);
 
-    expect(reconcileWorkout(store)).toBeNull();
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
   });
 
   it('does nothing when asked to stop with no Workout running', () => {
-    const { store } = legDay();
+    const { db, store } = legDay();
 
-    stopWorkout(store);
+    stopWorkout(db, store, startedAt);
 
-    expect(reconcileWorkout(store)).toBeNull();
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
+  });
+});
+
+describe('History', () => {
+  it('saves a finished Workout with every Entry reached', () => {
+    const { db, id, store, finishOnLockScreen } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    finishOnLockScreen();
+    reconcileWorkout(db, store, later(20 * minute));
+
+    expect(listHistory(db)).toEqual([
+      {
+        workoutId: 'w1',
+        startedAt,
+        routineName: 'Leg day',
+        entriesReached: 3,
+        entriesTotal: 3,
+        outcome: 'finished',
+      },
+    ]);
+  });
+
+  it('saves a stopped Workout as stopped early with the Entries reached', () => {
+    const { db, id, store, tapOnLockScreen } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    tapOnLockScreen(1, later(5 * minute));
+
+    stopWorkout(db, store, later(10 * minute));
+
+    expect(listHistory(db)).toEqual([
+      {
+        workoutId: 'w1',
+        startedAt,
+        routineName: 'Leg day',
+        entriesReached: 2,
+        entriesTotal: 3,
+        outcome: 'stopped_early',
+      },
+    ]);
+  });
+
+  it('saves a Workout stopped on its first Entry as one Entry reached', () => {
+    const { db, id, store } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    stopWorkout(db, store, later(minute));
+
+    expect(listHistory(db)).toMatchObject([{ entriesReached: 1, outcome: 'stopped_early' }]);
+  });
+
+  it('saves nothing while a Workout runs', () => {
+    const { db, id, store, tapOnLockScreen } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    tapOnLockScreen(2, later(5 * minute));
+
+    reconcileWorkout(db, store, later(10 * minute));
+
+    expect(listHistory(db)).toEqual([]);
+  });
+
+  it('keeps the Routine name from the day of the Workout after a rename and a delete', () => {
+    const { db, id, store, finishOnLockScreen } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    renameRoutine(db, id, parsed(parseRoutineName, 'Lower body'));
+    finishOnLockScreen();
+    reconcileWorkout(db, store, later(20 * minute));
+    const saved = listHistory(db);
+
+    renameRoutine(db, id, parsed(parseRoutineName, 'Legs and core'));
+    deleteRoutine(db, id);
+
+    expect(saved).toMatchObject([{ routineName: 'Leg day' }]);
+    expect(listHistory(db)).toEqual(saved);
+  });
+
+  it('lists the most recent Workout first', () => {
+    const { db, id, store, plank } = legDay();
+    const rehab = routineWith(db, 'Rehab', [plank]);
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    stopWorkout(db, store, later(minute));
+    startWorkout(db, store, rehab, { workoutId: 'w2', now: later(2 * minute) });
+    stopWorkout(db, store, later(3 * minute));
+
+    expect(listHistory(db).map((record) => record.routineName)).toEqual(['Rehab', 'Leg day']);
+  });
+});
+
+describe('saving each Workout exactly once', () => {
+  it('saves a finished Workout once when reconcile runs twice', () => {
+    const { db, id, store, finishOnLockScreen } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    finishOnLockScreen();
+
+    reconcileWorkout(db, store, later(20 * minute));
+    reconcileWorkout(db, store, later(20 * minute));
+
+    expect(listHistory(db)).toHaveLength(1);
+  });
+
+  it('saves a stopped Workout once when stop is tapped twice', () => {
+    const { db, id, store } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    stopWorkout(db, store, later(minute));
+    stopWorkout(db, store, later(minute));
+
+    expect(listHistory(db)).toHaveLength(1);
+  });
+
+  it('saves the Workout once when the app closes after saving and before ending it', () => {
+    const { db, id, store, finishOnLockScreen, crashOnNextEnd } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    finishOnLockScreen();
+    crashOnNextEnd('before-clearing');
+    expect(() => reconcileWorkout(db, store, later(20 * minute))).toThrow();
+
+    expect(reconcileWorkout(db, store, later(30 * minute))).toBeNull();
+
+    expect(listHistory(db)).toMatchObject([{ workoutId: 'w1', outcome: 'finished' }]);
+  });
+
+  it('saves a stopped Workout once when the app closes partway through the stop', () => {
+    const { db, id, store, crashOnNextEnd } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    crashOnNextEnd('before-clearing');
+    expect(() => stopWorkout(db, store, later(minute))).toThrow();
+
+    stopWorkout(db, store, later(2 * minute));
+
+    expect(reconcileWorkout(db, store, later(2 * minute))).toBeNull();
+    expect(listHistory(db)).toMatchObject([{ workoutId: 'w1', outcome: 'stopped_early' }]);
+  });
+
+  it('keeps the saved Workout when the app closes right after ending it', () => {
+    const { db, id, store, finishOnLockScreen, crashOnNextEnd } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    finishOnLockScreen();
+    crashOnNextEnd('after-clearing');
+    expect(() => reconcileWorkout(db, store, later(20 * minute))).toThrow();
+
+    expect(reconcileWorkout(db, store, later(30 * minute))).toBeNull();
+
+    expect(listHistory(db)).toMatchObject([{ workoutId: 'w1', outcome: 'finished' }]);
+  });
+});
+
+describe('ending a Workout untouched for more than 3 hours', () => {
+  it('keeps a Workout running at exactly 3 hours since the last tap', () => {
+    const { db, id, store } = legDay();
+    const started = startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    expect(reconcileWorkout(db, store, later(3 * hour))).toEqual(started);
+    expect(listHistory(db)).toEqual([]);
+  });
+
+  it('ends a Workout as stopped early once 3 hours pass without a tap', () => {
+    const { db, id, store, tapOnLockScreen } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    tapOnLockScreen(1, later(10 * minute));
+
+    expect(reconcileWorkout(db, store, later(10 * minute + 3 * hour + 1))).toBeNull();
+
+    expect(store.read()).toBeNull();
+    expect(listHistory(db)).toEqual([
+      {
+        workoutId: 'w1',
+        startedAt,
+        routineName: 'Leg day',
+        entriesReached: 2,
+        entriesTotal: 3,
+        outcome: 'stopped_early',
+      },
+    ]);
+  });
+
+  it('counts the 3 hours from the last tap, not from the start', () => {
+    const { db, id, store, tapOnLockScreen } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    tapOnLockScreen(1, later(2 * hour));
+
+    expect(reconcileWorkout(db, store, later(4 * hour))).toMatchObject({ workoutId: 'w1' });
+    expect(listHistory(db)).toEqual([]);
+  });
+
+  it('ends a Workout that finished on the lock screen as finished, however long ago', () => {
+    const { db, id, store, finishOnLockScreen } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    finishOnLockScreen();
+
+    reconcileWorkout(db, store, later(24 * hour));
+
+    expect(listHistory(db)).toMatchObject([{ outcome: 'finished', entriesReached: 3 }]);
+  });
+
+  it('lets a new Workout start once the forgotten one has ended', () => {
+    const { db, id, store, plank } = legDay();
+    const rehab = routineWith(db, 'Rehab', [plank]);
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    const started = startWorkout(db, store, rehab, { workoutId: 'w2', now: later(5 * hour) });
+
+    expect(started).toMatchObject({ workoutId: 'w2' });
+    expect(listHistory(db)).toMatchObject([{ workoutId: 'w1', outcome: 'stopped_early' }]);
   });
 });
