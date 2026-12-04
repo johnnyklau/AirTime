@@ -62,12 +62,20 @@ export function parseTarget(text: string): Target | null | undefined {
   return parsePositiveInteger(text) as Target | undefined;
 }
 
-export function createRoutine(db: Database, { name }: { name: RoutineName }): Routine {
-  return db
-    .insert(routines)
-    .values({ name })
-    .returning({ id: routines.id, name: routines.name })
-    .get();
+/** Creates the Routine with one Entry per Exercise, in the order given, or nothing at all. */
+export function createRoutine(
+  db: Database,
+  { name, exerciseIds = [] }: { name: RoutineName; exerciseIds?: readonly ExerciseId[] },
+): Routine {
+  return db.transaction((tx) => {
+    const routine = tx
+      .insert(routines)
+      .values({ name })
+      .returning({ id: routines.id, name: routines.name })
+      .get();
+    addEntries(tx, routine.id, exerciseIds);
+    return routine;
+  });
 }
 
 export function renameRoutine(db: Database, id: RoutineId, name: RoutineName): void {
@@ -133,6 +141,20 @@ export function addEntry(db: Database, routineId: RoutineId, exerciseId: Exercis
     })
     .returning({ id: entries.id })
     .get().id;
+}
+
+/**
+ * Adds one new last Entry per Exercise, in the order given, with no Targets.
+ * If any Exercise no longer exists it throws and adds none.
+ */
+export function addEntries(
+  db: Database,
+  routineId: RoutineId,
+  exerciseIds: readonly ExerciseId[],
+): EntryId[] {
+  return db.transaction((tx) =>
+    exerciseIds.map((exerciseId) => addEntry(tx, routineId, exerciseId)),
+  );
 }
 
 export function getEntry(db: Database, id: EntryId): Entry | undefined {
