@@ -53,13 +53,7 @@ public struct WorkoutStateStore: Sendable {
     }
 
     private func save(_ state: WorkoutState) throws {
-        #if canImport(Darwin)
-        // The Live Activity and the widget read the file while the phone is locked.
-        let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        #else
-        let options: Data.WritingOptions = .atomic
-        #endif
-        try JSONEncoder().encode(state).write(to: fileURL, options: options)
+        try JSONEncoder().encode(state).write(to: fileURL, options: sharedFileWritingOptions)
     }
 
     private func withExclusiveLock<T>(_ body: () throws -> T) throws -> T {
@@ -72,13 +66,22 @@ public struct WorkoutStateStore: Sendable {
 }
 
 #if canImport(Darwin)
+// The Live Activity and the widget read the shared files while the phone is locked.
+let sharedFileWritingOptions: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+
+func appGroupFile(named name: String) -> URL? {
+    FileManager.default
+        .containerURL(forSecurityApplicationGroupIdentifier: WorkoutStateStore.appGroupIdentifier)?
+        .appendingPathComponent(name)
+}
+
 extension WorkoutStateStore {
     public static let appGroupIdentifier = "group.com.feeshsushi.AirTime"
 
     public static func appGroup() -> WorkoutStateStore? {
-        FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)
-            .map { WorkoutStateStore(fileURL: $0.appendingPathComponent("workout-state.json")) }
+        appGroupFile(named: "workout-state.json").map(WorkoutStateStore.init(fileURL:))
     }
 }
+#else
+let sharedFileWritingOptions: Data.WritingOptions = .atomic
 #endif
