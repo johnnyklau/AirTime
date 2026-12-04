@@ -1,8 +1,9 @@
-import { useLocalSearchParams, useTheme } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove, useTheme } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { RoutineOffer } from '@/components/routine-offer';
 import {
   type Clip,
   type ClipProblem,
@@ -10,6 +11,7 @@ import {
   defaultClipName,
   type Exercise,
   formatClipTime,
+  getExercise,
   getSourceVideo,
   parseClip,
   parseExerciseName,
@@ -19,7 +21,11 @@ import {
 } from '@/core';
 import { mediaUri } from '@/media/media-files';
 
-type Marking = { step: 'start' } | { step: 'end'; startMs: number } | { step: 'name'; clip: Clip };
+type Marking =
+  | { step: 'start' }
+  | { step: 'end'; startMs: number }
+  | { step: 'name'; clip: Clip }
+  | { step: 'offer'; exercises: Exercise[]; leave: () => void };
 
 const clipProblems: Record<ClipProblem, string> = {
   'start-not-before-end':
@@ -50,6 +56,15 @@ function ClipMarker({ video }: { video: SourceVideo }) {
   const [nameText, setNameText] = useState('');
   const [marked, setMarked] = useState<{ exercise: Exercise; clip: Clip }[]>([]);
 
+  // Leaving after marking Clips offers to add their Exercises to a Routine first.
+  // Leaving again while the offer shows skips it.
+  usePreventRemove(marked.length > 0 && marking.step !== 'offer', ({ repeat }) => {
+    player.pause();
+    const exercises = marked.flatMap(({ exercise }) => getExercise(db, exercise.id) ?? []);
+    if (exercises.length === 0) repeat();
+    else setMarking({ step: 'offer', exercises, leave: repeat });
+  });
+
   const playerTimeMs = () => Math.min(Math.round(player.currentTime * 1000), video.lengthMs);
 
   function markEnd(startMs: number) {
@@ -67,6 +82,10 @@ function ClipMarker({ video }: { video: SourceVideo }) {
     const exercise = createExercise(db, { name, clip });
     setMarked((list) => [...list, { exercise, clip }]);
     setMarking({ step: 'start' });
+  }
+
+  if (marking.step === 'offer') {
+    return <RoutineOffer exercises={marking.exercises} onDone={marking.leave} />;
   }
 
   const text = { color: colors.text };

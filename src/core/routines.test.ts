@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  addEntries,
   addEntry,
   createExercise,
   createRoutine,
@@ -168,6 +169,71 @@ describe('adding Entries', () => {
     addEntry(db, id, exercise(db, 'Plank'));
 
     expect(entryNames(db, id)).toEqual(['Lunge', 'Plank']);
+  });
+});
+
+describe('adding several Exercises at once', () => {
+  it('adds them after the existing Entries, in the order given, with no Targets', () => {
+    const { db, id } = routineWith('Squat');
+    const plank = exercise(db, 'Plank');
+    const bridge = exercise(db, 'Bridge');
+    const lunge = exercise(db, 'Lunge');
+
+    const added = addEntries(db, id, [plank, bridge, lunge]);
+
+    expect(getRoutine(db, id)?.entries.slice(1)).toEqual([
+      expect.objectContaining({ id: added[0], exerciseName: 'Plank', targets: noTargets }),
+      expect.objectContaining({ id: added[1], exerciseName: 'Bridge', targets: noTargets }),
+      expect.objectContaining({ id: added[2], exerciseName: 'Lunge', targets: noTargets }),
+    ]);
+    expect(entryNames(db, id)).toEqual(['Squat', 'Plank', 'Bridge', 'Lunge']);
+  });
+
+  it('adds an Exercise given twice, or already in the Routine, as separate Entries', () => {
+    const db = createTestDatabase();
+    const id = routine(db, 'Legs');
+    const squat = exercise(db, 'Squat');
+    const plank = exercise(db, 'Plank');
+    addEntry(db, id, squat);
+
+    addEntries(db, id, [plank, squat, plank]);
+
+    expect(entryNames(db, id)).toEqual(['Squat', 'Plank', 'Squat', 'Plank']);
+  });
+
+  it('adds none of them when one Exercise no longer exists', () => {
+    const { db, id } = routineWith('Squat');
+    const plank = exercise(db, 'Plank');
+    const deleted = exercise(db, 'Deleted');
+    deleteExercise(db, deleted);
+
+    expect(() => addEntries(db, id, [plank, deleted])).toThrow();
+
+    expect(entryNames(db, id)).toEqual(['Squat']);
+  });
+
+  it('creates a new Routine holding them in the order given', () => {
+    const db = createTestDatabase();
+    const bridge = exercise(db, 'Bridge');
+    const plank = exercise(db, 'Plank');
+
+    const { id } = createRoutine(db, { name: routineName('Core'), exerciseIds: [plank, bridge] });
+
+    expect(entryNames(db, id)).toEqual(['Plank', 'Bridge']);
+    expect(listRoutines(db)).toEqual([{ id, name: 'Core', entryCount: 2 }]);
+  });
+
+  it('creates no Routine when one Exercise no longer exists', () => {
+    const db = createTestDatabase();
+    const plank = exercise(db, 'Plank');
+    const deleted = exercise(db, 'Deleted');
+    deleteExercise(db, deleted);
+
+    expect(() =>
+      createRoutine(db, { name: routineName('Core'), exerciseIds: [plank, deleted] }),
+    ).toThrow();
+
+    expect(listRoutines(db)).toEqual([]);
   });
 });
 
