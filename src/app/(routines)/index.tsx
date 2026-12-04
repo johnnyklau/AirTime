@@ -65,23 +65,26 @@ export default function RoutinesScreen() {
 }
 
 function RunningWorkout({ workout }: { workout: SharedWorkoutState }) {
+  const router = useRouter();
   const { colors } = useTheme();
   const entry = workout.entries[workout.position];
   return (
-    <Link href="/workout" asChild>
-      <Pressable style={[styles.workout, { backgroundColor: colors.primary }]}>
-        <View style={styles.workoutDetails}>
-          <Text style={styles.workoutLabel}>Workout running</Text>
-          <Text style={styles.workoutName} numberOfLines={1}>
-            {workout.routineName}
-          </Text>
-          <Text style={styles.workoutEntry} numberOfLines={1}>
-            {workout.position + 1} of {workout.entries.length} · {entry.exerciseName}
-          </Text>
-        </View>
-        <SymbolView name="chevron.right" size={17} tintColor="white" />
-      </Pressable>
-    </Link>
+    <Pressable
+      style={[styles.workout, { backgroundColor: colors.primary }]}
+      accessibilityRole="button"
+      onPress={() => router.push('/workout')}
+    >
+      <View style={styles.workoutDetails}>
+        <Text style={styles.workoutLabel}>Workout running</Text>
+        <Text style={styles.workoutName} numberOfLines={1}>
+          {workout.routineName}
+        </Text>
+        <Text style={styles.workoutEntry} numberOfLines={1}>
+          {workout.position + 1} of {workout.entries.length} · {entry.exerciseName}
+        </Text>
+      </View>
+      <SymbolView name="chevron.right" size={17} tintColor="white" />
+    </Pressable>
   );
 }
 
