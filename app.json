@@ -30,7 +30,16 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
+      ],
+      [
+        "./plugins/with-local-swift-package.js",
+        {
+          "targets": ["LiveActivity"],
+          "relativePath": "../modules/workout-position/WorkoutPosition",
+          "products": ["WorkoutPosition", "WorkoutLiveActivity"]
+        }
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,
