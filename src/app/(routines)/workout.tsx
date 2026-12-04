@@ -31,7 +31,7 @@ export default function WorkoutScreen() {
         text: 'Stop',
         style: 'destructive',
         onPress: () => {
-          stopWorkout(workoutStateStore);
+          stopWorkout(db, workoutStateStore, new Date());
           router.back();
         },
       },

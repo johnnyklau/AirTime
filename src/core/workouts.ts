@@ -1,5 +1,6 @@
 import type { Database } from './database';
 import { getRoutine, type RoutineId, type Targets } from './routines';
+import { historyRecords } from './schema';
 import type { SharedWorkoutState } from './shared-workout-state';
 
 /**
@@ -30,7 +31,7 @@ export function startWorkout(
   const routine = getRoutine(db, routineId);
   if (!routine) return 'routine-not-found';
   if (routine.entries.length === 0) return 'routine-has-no-entries';
-  if (reconcileWorkout(store)) return 'another-workout-running';
+  if (reconcileWorkout(db, store, now)) return 'another-workout-running';
   const state: SharedWorkoutState = {
     workoutId,
     routineName: routine.name,
@@ -48,24 +49,60 @@ export function startWorkout(
   return state;
 }
 
+/** A Workout with no tap for longer than this ends as stopped early on its next reconcile. */
+const untouchedLimitMs = 3 * 60 * 60 * 1000;
+
 /**
  * The running Workout, or `null` when none runs. A Workout that Next finished on its last Entry,
- * in the app or on the lock screen, ends here. Call it whenever the app shows the Workout.
+ * in the app or on the lock screen, ends here as finished. One untouched for more than 3 hours
+ * before `now` ends here as stopped early. Call it whenever the app shows the Workout.
  */
-export function reconcileWorkout(store: WorkoutStateStore): SharedWorkoutState | null {
+export function reconcileWorkout(
+  db: Database,
+  store: WorkoutStateStore,
+  now: Date,
+): SharedWorkoutState | null {
   const state = store.read();
-  if (!state?.finished) return state;
-  endWorkout(store);
-  return null;
+  if (!state) return null;
+  if (state.finished) {
+    endWorkout(db, store, state, 'finished');
+    return null;
+  }
+  if (now.getTime() - state.lastTapAtMs > untouchedLimitMs) {
+    endWorkout(db, store, state, 'stopped_early');
+    return null;
+  }
+  return state;
 }
 
 /** Stops the running Workout early. One that already finished ends as finished instead. */
-export function stopWorkout(store: WorkoutStateStore): void {
-  if (reconcileWorkout(store)) endWorkout(store);
+export function stopWorkout(db: Database, store: WorkoutStateStore, now: Date): void {
+  const state = reconcileWorkout(db, store, now);
+  if (state) endWorkout(db, store, state, 'stopped_early');
 }
 
-/** Every way a Workout ends, finished or stopped early, comes through here. */
-function endWorkout(store: WorkoutStateStore): void {
+/**
+ * Every way a Workout ends comes through here. History is written first and keyed by the Workout
+ * id, so a crash before the shared state is cleared only makes the next reconcile end it again,
+ * and that second write is ignored.
+ */
+function endWorkout(
+  db: Database,
+  store: WorkoutStateStore,
+  state: SharedWorkoutState,
+  outcome: 'finished' | 'stopped_early',
+): void {
+  db.insert(historyRecords)
+    .values({
+      workoutId: state.workoutId,
+      startedAt: new Date(state.startedAtMs),
+      routineName: state.routineName,
+      entriesReached: state.position + 1,
+      entriesTotal: state.entries.length,
+      outcome,
+    })
+    .onConflictDoNothing()
+    .run();
   store.end();
 }
 

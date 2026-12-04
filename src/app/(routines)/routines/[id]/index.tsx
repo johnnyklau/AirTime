@@ -44,14 +44,14 @@ export default function RoutineScreen() {
     if (result === 'routine-has-no-entries') {
       Alert.alert('This Routine has no Entries', 'Add an Exercise before you start a Workout.');
     } else if (result === 'another-workout-running') {
-      const running = reconcileWorkout(workoutStateStore)?.routineName;
+      const running = reconcileWorkout(db, workoutStateStore, new Date())?.routineName;
       Alert.alert('A Workout is running', `Stop “${running}” and start “${name}”?`, [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Stop and Start',
           style: 'destructive',
           onPress: () => {
-            stopWorkout(workoutStateStore);
+            stopWorkout(db, workoutStateStore, new Date());
             start();
           },
         },
