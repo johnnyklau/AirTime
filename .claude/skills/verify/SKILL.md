@@ -39,10 +39,22 @@ Then test on a physical iPhone with `npx expo run:ios --device`, because the sim
 - Long-press the Dynamic Island. The expanded view shows the same Exercise and position, and its Next and Previous work.
 - After a few lock screen taps, open AirTime. The Workout screen shows the same Entry as the Live Activity.
 - Next and Previous in the app also move the Live Activity.
-- The widget shows the same Exercise and position as the Live Activity and the app.
 - Finish on the last Entry from the lock screen. The Live Activity disappears, and AirTime shows no running Workout when opened.
 - Start a Workout and stop it from the app. The Live Activity disappears.
 - Start a Workout, then start another from a different Routine and stop the first when asked. Only the new Workout's Live Activity shows.
 - Turn off Live Activities for AirTime in Settings, then start a Workout. The Workout still starts, without a Live Activity.
+
+Then check the home screen widget. Delete AirTime first, so no Workout was ever started, and reinstall it. Add a Routine with at least three Entries. Add the small and the medium AirTime widget to the home screen, and check each item on both sizes:
+
+- Before any Workout, the widget shows **Create a routine**. Tap it. AirTime opens on the Routines tab.
+- Start a Workout from the app. The widget shows the Routine name, the current Exercise, its Targets, and the position, such as 1 of 3.
+- Previous is dimmed on the first Entry. On the last Entry, Next shows a checkmark, and on the medium widget it reads Finish.
+- Next and Previous on the widget each move one Entry. The Live Activity shows the same Entry, and so does the Workout screen when you open AirTime.
+- Next and Previous on the Live Activity and in the app also move the widget.
+- Tap the widget outside its buttons. AirTime opens on the Workout screen.
+- Finish on the last Entry from the widget. The widget shows the Routine's name with **Start**, and the Live Activity disappears. Open AirTime. History shows the Workout as finished.
+- Tap **Start** on the widget. AirTime opens with that Workout started on its first Entry, and the Live Activity appears. Go back. The Routine and then the Routines tab are underneath.
+- Remove every Entry from the most recent Routine, then tap **Start**. AirTime opens the Routine and says it has no Entries.
+- Delete the most recent Routine, then tap **Start**. AirTime opens the Routines tab and says the Routine no longer exists.
 
 Report each item as passed or failed.
