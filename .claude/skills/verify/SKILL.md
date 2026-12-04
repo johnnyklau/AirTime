@@ -22,11 +22,27 @@ description: Check that a change to AirTime works before you call it done. Use a
 
 **Native config (`app.json`, a new package with native code).** Rebuild with `npx expo run:ios`. A JavaScript reload does not pick up native changes.
 
-**Live Activity and widget.** Test on a physical iPhone, because the simulator does not show real lock screen taps. Start a Workout, then check each item:
+**Live Activity and widget (`targets/`, `plugins/`, `modules/workout-position/WorkoutPosition/Sources/WorkoutLiveActivity/`).** First prove that every target builds. Run `npx expo prebuild --platform ios --clean`, which you also need after adding, renaming or removing a file in a `_shared` folder. Then build for the simulator without a signing team:
 
-- The Live Activity shows the current Exercise, its Targets, and the position.
-- Next and Previous on the Live Activity move one Entry.
+```sh
+xcodebuild -workspace ios/AirTime.xcworkspace -scheme AirTime -configuration Release \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
+```
+
+Then test on a physical iPhone with `npx expo run:ios --device`, because the simulator cannot tap a Live Activity's buttons. Use a Routine with at least three Entries. Start a Workout, lock the phone, and check each item:
+
+- A Live Activity appears on the lock screen. On an iPhone with a Dynamic Island, it also appears there when you go to the home screen.
+- It shows the Routine name, the current Exercise, its Targets, and the position, such as 1 of 3.
+- Previous is dimmed on the first Entry, and Next reads Finish on the last Entry.
+- Next and Previous on the lock screen each move one Entry, and the Live Activity shows the new Exercise.
+- Long-press the Dynamic Island. The expanded view shows the same Exercise and position, and its Next and Previous work.
+- After a few lock screen taps, open AirTime. The Workout screen shows the same Entry as the Live Activity.
+- Next and Previous in the app also move the Live Activity.
 - The widget shows the same Exercise and position as the Live Activity and the app.
-- Next on the last Entry finishes the Workout, and the Live Activity ends.
+- Finish on the last Entry from the lock screen. The Live Activity disappears, and AirTime shows no running Workout when opened.
+- Start a Workout and stop it from the app. The Live Activity disappears.
+- Start a Workout, then start another from a different Routine and stop the first when asked. Only the new Workout's Live Activity shows.
+- Turn off Live Activities for AirTime in Settings, then start a Workout. The Workout still starts, without a Live Activity.
 
 Report each item as passed or failed.
