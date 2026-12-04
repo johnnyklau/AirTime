@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'WorkoutPositionModule'
   s.version        = '1.0.0'
-  s.summary        = 'Reads the shared Workout state and runs Next and Previous through the WorkoutPosition Swift package.'
+  s.summary        = 'Reads the shared Workout state, runs Next and Previous, and keeps the Live Activity in line, through the WorkoutPosition Swift package.'
   s.author         = 'AirTime'
   s.homepage       = 'https://github.com/johnnyklau/AirTime'
   s.license        = 'UNLICENSED'
@@ -13,7 +13,7 @@ Pod::Spec.new do |s|
   spm_dependency(s,
     url: File.expand_path('../WorkoutPosition', __dir__),
     requirement: {},
-    products: ['WorkoutPosition']
+    products: ['WorkoutPosition', 'WorkoutLiveActivity']
   )
 
   s.source_files = '*.swift'

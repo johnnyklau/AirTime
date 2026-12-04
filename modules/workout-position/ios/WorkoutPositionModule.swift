@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import WorkoutLiveActivity
 import WorkoutPosition
 
 public class WorkoutPositionModule: Module {
@@ -9,20 +10,28 @@ public class WorkoutPositionModule: Module {
             try encode(try store().read())
         }
 
+        // Every start and end of a Workout comes through here, so the Live Activity starts and
+        // ends with it.
         Function("start") { (json: String) in
             try store().start(try JSONDecoder().decode(WorkoutState.self, from: Data(json.utf8)))
+            syncLiveActivities(startIfMissing: true)
         }
 
         Function("end") {
             try store().end()
+            syncLiveActivities()
         }
 
         Function("next") { () -> String? in
-            try encode(try store().next())
+            let state = try store().next()
+            syncLiveActivities()
+            return try encode(state)
         }
 
         Function("previous") { () -> String? in
-            try encode(try store().previous())
+            let state = try store().previous()
+            syncLiveActivities()
+            return try encode(state)
         }
     }
 
@@ -33,6 +42,10 @@ public class WorkoutPositionModule: Module {
 
     private func encode(_ state: WorkoutState?) throws -> String? {
         try state.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+    }
+
+    private func syncLiveActivities(startIfMissing: Bool = false) {
+        Task { await WorkoutLiveActivities.sync(startIfMissing: startIfMissing) }
     }
 }
 

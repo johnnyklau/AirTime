@@ -11,7 +11,8 @@
       "bundleIdentifier": "com.feeshsushi.AirTime",
       "supportsTablet": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true
       },
       "entitlements": {
         "com.apple.security.application-groups": ["group.com.feeshsushi.AirTime"]
