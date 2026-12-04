@@ -35,9 +35,12 @@ public class WorkoutPositionModule: Module {
             return try encode(state)
         }
 
+        Function("readRecentRoutine") { () -> String? in
+            try encode(try recentRoutineStore().read())
+        }
+
         Function("saveRecentRoutine") { (json: String) in
-            guard let store = RecentRoutineStore.appGroup() else { throw AppGroupUnavailableException() }
-            try store.save(try JSONDecoder().decode(RecentRoutine.self, from: Data(json.utf8)))
+            try recentRoutineStore().save(try JSONDecoder().decode(RecentRoutine.self, from: Data(json.utf8)))
             sharedStateChanged()
         }
     }
@@ -47,8 +50,13 @@ public class WorkoutPositionModule: Module {
         return store
     }
 
-    private func encode(_ state: WorkoutState?) throws -> String? {
-        try state.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+    private func recentRoutineStore() throws -> RecentRoutineStore {
+        guard let store = RecentRoutineStore.appGroup() else { throw AppGroupUnavailableException() }
+        return store
+    }
+
+    private func encode(_ value: (some Encodable)?) throws -> String? {
+        try value.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
     }
 
     /// The Live Activity and the widget both show the shared files, so every change goes to both.

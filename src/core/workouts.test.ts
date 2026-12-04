@@ -22,6 +22,7 @@ import {
   sharedWorkoutStateSchema,
   setTargets,
   startWorkout,
+  startWorkoutFromLink,
   stopWorkout,
   type WorkoutStateStore,
 } from './index';
@@ -55,14 +56,12 @@ function memoryStore() {
       json = null;
       if (crash === 'after-clearing') throw new Error('The app closed');
     },
+    readRecentRoutine: () =>
+      recentRoutineJson === null ? null : recentRoutineSchema.parse(JSON.parse(recentRoutineJson)),
     saveRecentRoutine: (routine) => {
       recentRoutineJson = JSON.stringify(routine);
     },
   };
-  /** What the widget reads to offer its Start button. */
-  function recentRoutine() {
-    return recentRoutineJson === null ? null : recentRoutineSchema.parse(JSON.parse(recentRoutineJson));
-  }
   function running() {
     const state = store.read();
     if (!state) throw new Error('No Workout is running');
@@ -77,7 +76,7 @@ function memoryStore() {
   function crashOnNextEnd(when: 'before-clearing' | 'after-clearing') {
     crashOnEnd = when;
   }
-  return { store, recentRoutine, tapOnLockScreen, finishOnLockScreen, crashOnNextEnd };
+  return { store, tapOnLockScreen, finishOnLockScreen, crashOnNextEnd };
 }
 
 function parsed<T>(parse: (text: string) => T | undefined, text: string): T {
@@ -204,34 +203,34 @@ describe('one Workout at a time', () => {
 
 describe('the most recent Routine, which the widget offers to start', () => {
   it('is none before the first Workout', () => {
-    const { recentRoutine } = legDay();
+    const { store } = legDay();
 
-    expect(recentRoutine()).toBeNull();
+    expect(store.readRecentRoutine()).toBeNull();
   });
 
   it('is the Routine of the Workout that started last', () => {
-    const { db, id, store, plank, recentRoutine } = legDay();
+    const { db, id, store, plank } = legDay();
     const rehab = routineWith(db, 'Rehab', [plank]);
 
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
-    expect(recentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
 
     stopWorkout(db, store, startedAt);
     startWorkout(db, store, rehab, { workoutId: 'w2', now: startedAt });
-    expect(recentRoutine()).toEqual({ routineId: rehab, routineName: 'Rehab' });
+    expect(store.readRecentRoutine()).toEqual({ routineId: rehab, routineName: 'Rehab' });
   });
 
   it('stays once the Workout ends', () => {
-    const { db, id, store, recentRoutine } = legDay();
+    const { db, id, store } = legDay();
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
 
     stopWorkout(db, store, startedAt);
 
-    expect(recentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
   });
 
   it('does not change when a start is refused', () => {
-    const { db, id, store, plank, recentRoutine } = legDay();
+    const { db, id, store, plank } = legDay();
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
     const rehab = routineWith(db, 'Rehab', [plank]);
     const empty = routineWith(db, 'Empty', []);
@@ -240,7 +239,66 @@ describe('the most recent Routine, which the widget offers to start', () => {
     stopWorkout(db, store, startedAt);
     startWorkout(db, store, empty, { workoutId: 'w3', now: startedAt });
 
-    expect(recentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+  });
+});
+
+describe("the widget's Start link", () => {
+  it('starts the Workout of the linked Routine', () => {
+    const { db, id, store } = legDay();
+
+    const started = startWorkoutFromLink(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    expect(started).toMatchObject({ workoutId: 'w1', routineName: 'Leg day', position: 0 });
+    expect(reconcileWorkout(db, store, startedAt)).toEqual(started);
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+  });
+
+  it("opens the linked Routine's running Workout instead of starting it again", () => {
+    const { db, id, store, tapOnLockScreen } = legDay();
+    startWorkoutFromLink(db, store, id, { workoutId: 'w1', now: startedAt });
+    tapOnLockScreen(1, later(minute));
+
+    const opened = startWorkoutFromLink(db, store, id, { workoutId: 'w2', now: later(2 * minute) });
+
+    expect(opened).toMatchObject({ workoutId: 'w1', position: 1 });
+    expect(reconcileWorkout(db, store, later(2 * minute))).toEqual(opened);
+  });
+
+  it("refuses while another Routine's Workout runs, and keeps it", () => {
+    const { db, id, store, plank } = legDay();
+    const running = startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    const rehab = routineWith(db, 'Rehab', [plank]);
+
+    expect(startWorkoutFromLink(db, store, rehab, { workoutId: 'w2', now: startedAt })).toBe(
+      'another-workout-running',
+    );
+    expect(reconcileWorkout(db, store, startedAt)).toEqual(running);
+  });
+
+  it("starts the linked Routine again once its Workout finished on the lock screen", () => {
+    const { db, id, store, finishOnLockScreen } = legDay();
+    startWorkoutFromLink(db, store, id, { workoutId: 'w1', now: startedAt });
+    finishOnLockScreen();
+
+    const started = startWorkoutFromLink(db, store, id, { workoutId: 'w2', now: later(hour) });
+
+    expect(started).toMatchObject({ workoutId: 'w2', position: 0 });
+    expect(listHistory(db)).toMatchObject([{ workoutId: 'w1', outcome: 'finished' }]);
+  });
+
+  it('refuses a Routine that has no Entries or no longer exists', () => {
+    const { db, id, store } = legDay();
+    const empty = routineWith(db, 'Empty', []);
+    deleteRoutine(db, id);
+
+    expect(startWorkoutFromLink(db, store, empty, { workoutId: 'w1', now: startedAt })).toBe(
+      'routine-has-no-entries',
+    );
+    expect(startWorkoutFromLink(db, store, id, { workoutId: 'w2', now: startedAt })).toBe(
+      'routine-not-found',
+    );
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
   });
 });
 

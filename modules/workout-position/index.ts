@@ -1,6 +1,11 @@
 import { requireNativeModule } from 'expo';
 
-import { type SharedWorkoutState, sharedWorkoutStateSchema, type WorkoutStateStore } from '@/core';
+import {
+  recentRoutineSchema,
+  type SharedWorkoutState,
+  sharedWorkoutStateSchema,
+  type WorkoutStateStore,
+} from '@/core';
 
 type NativeWorkoutPosition = {
   read(): string | null;
@@ -8,6 +13,7 @@ type NativeWorkoutPosition = {
   end(): void;
   next(): string | null;
   previous(): string | null;
+  readRecentRoutine(): string | null;
   saveRecentRoutine(json: string): void;
 };
 
@@ -22,6 +28,10 @@ export const workoutStateStore: WorkoutStateStore = {
   read: () => parse(native.read()),
   start: (state) => native.start(JSON.stringify(state)),
   end: () => native.end(),
+  readRecentRoutine: () => {
+    const json = native.readRecentRoutine();
+    return json === null ? null : recentRoutineSchema.parse(JSON.parse(json));
+  },
   saveRecentRoutine: (routine) => native.saveRecentRoutine(JSON.stringify(routine)),
 };
 

@@ -14,6 +14,7 @@ export type WorkoutStateStore = {
   start(state: SharedWorkoutState): void;
   end(): void;
   /** Kept apart from the running Workout, so `end` leaves it for the widget's Start button. */
+  readRecentRoutine(): RecentRoutine | null;
   saveRecentRoutine(routine: RecentRoutine): void;
 };
 
@@ -53,6 +54,22 @@ export function startWorkout(
   store.start(state);
   store.saveRecentRoutine({ routineId: routine.id, routineName: routine.name });
   return state;
+}
+
+/**
+ * Starts the Routine's Workout for the widget's Start link. A Workout of that same Routine that is
+ * already running is returned instead of refused, so a second tap on Start, or a widget that has not
+ * caught up yet, opens the running Workout.
+ */
+export function startWorkoutFromLink(
+  db: Database,
+  store: WorkoutStateStore,
+  routineId: RoutineId,
+  options: { workoutId: string; now: Date },
+): SharedWorkoutState | StartWorkoutRefusal {
+  const running = reconcileWorkout(db, store, options.now);
+  if (running && store.readRecentRoutine()?.routineId === routineId) return running;
+  return startWorkout(db, store, routineId, options);
 }
 
 /** A Workout with no tap for longer than this ends as stopped early on its next reconcile. */
