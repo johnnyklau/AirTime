@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import WidgetKit
 import WorkoutLiveActivity
 import WorkoutPosition
 
@@ -11,27 +12,33 @@ public class WorkoutPositionModule: Module {
         }
 
         // Every start and end of a Workout comes through here, so the Live Activity starts and
-        // ends with it.
+        // ends with it, and the widget shows it.
         Function("start") { (json: String) in
             try store().start(try JSONDecoder().decode(WorkoutState.self, from: Data(json.utf8)))
-            syncLiveActivities(startIfMissing: true)
+            sharedStateChanged(startLiveActivity: true)
         }
 
         Function("end") {
             try store().end()
-            syncLiveActivities()
+            sharedStateChanged()
         }
 
         Function("next") { () -> String? in
             let state = try store().next()
-            syncLiveActivities()
+            sharedStateChanged()
             return try encode(state)
         }
 
         Function("previous") { () -> String? in
             let state = try store().previous()
-            syncLiveActivities()
+            sharedStateChanged()
             return try encode(state)
+        }
+
+        Function("saveRecentRoutine") { (json: String) in
+            guard let store = RecentRoutineStore.appGroup() else { throw AppGroupUnavailableException() }
+            try store.save(try JSONDecoder().decode(RecentRoutine.self, from: Data(json.utf8)))
+            sharedStateChanged()
         }
     }
 
@@ -44,8 +51,10 @@ public class WorkoutPositionModule: Module {
         try state.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
     }
 
-    private func syncLiveActivities(startIfMissing: Bool = false) {
-        Task { await WorkoutLiveActivities.sync(startIfMissing: startIfMissing) }
+    /// The Live Activity and the widget both show the shared files, so every change goes to both.
+    private func sharedStateChanged(startLiveActivity: Bool = false) {
+        Task { await WorkoutLiveActivities.sync(startIfMissing: startLiveActivity) }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 

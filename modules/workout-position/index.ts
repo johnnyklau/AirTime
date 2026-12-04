@@ -8,6 +8,7 @@ type NativeWorkoutPosition = {
   end(): void;
   next(): string | null;
   previous(): string | null;
+  saveRecentRoutine(json: string): void;
 };
 
 const native = requireNativeModule<NativeWorkoutPosition>('WorkoutPosition');
@@ -21,6 +22,7 @@ export const workoutStateStore: WorkoutStateStore = {
   read: () => parse(native.read()),
   start: (state) => native.start(JSON.stringify(state)),
   end: () => native.end(),
+  saveRecentRoutine: (routine) => native.saveRecentRoutine(JSON.stringify(routine)),
 };
 
 export function next(): SharedWorkoutState | null {

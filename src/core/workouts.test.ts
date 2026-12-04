@@ -15,6 +15,7 @@ import {
   parseRoutineName,
   parseTarget,
   reconcileWorkout,
+  recentRoutineSchema,
   removeEntry,
   renameRoutine,
   type RoutineId,
@@ -40,6 +41,7 @@ const later = (ms: number) => new Date(startedAtMs + ms);
  */
 function memoryStore() {
   let json: string | null = null;
+  let recentRoutineJson: string | null = null;
   let crashOnEnd: 'before-clearing' | 'after-clearing' | null = null;
   const store: WorkoutStateStore = {
     read: () => (json === null ? null : sharedWorkoutStateSchema.parse(JSON.parse(json))),
@@ -53,7 +55,14 @@ function memoryStore() {
       json = null;
       if (crash === 'after-clearing') throw new Error('The app closed');
     },
+    saveRecentRoutine: (routine) => {
+      recentRoutineJson = JSON.stringify(routine);
+    },
   };
+  /** What the widget reads to offer its Start button. */
+  function recentRoutine() {
+    return recentRoutineJson === null ? null : recentRoutineSchema.parse(JSON.parse(recentRoutineJson));
+  }
   function running() {
     const state = store.read();
     if (!state) throw new Error('No Workout is running');
@@ -68,7 +77,7 @@ function memoryStore() {
   function crashOnNextEnd(when: 'before-clearing' | 'after-clearing') {
     crashOnEnd = when;
   }
-  return { store, tapOnLockScreen, finishOnLockScreen, crashOnNextEnd };
+  return { store, recentRoutine, tapOnLockScreen, finishOnLockScreen, crashOnNextEnd };
 }
 
 function parsed<T>(parse: (text: string) => T | undefined, text: string): T {
@@ -190,6 +199,48 @@ describe('one Workout at a time', () => {
     startWorkout(db, store, rehab, { workoutId: 'w2', now: startedAt });
 
     expect(reconcileWorkout(db, store, startedAt)).toMatchObject({ workoutId: 'w2', routineName: 'Rehab' });
+  });
+});
+
+describe('the most recent Routine, which the widget offers to start', () => {
+  it('is none before the first Workout', () => {
+    const { recentRoutine } = legDay();
+
+    expect(recentRoutine()).toBeNull();
+  });
+
+  it('is the Routine of the Workout that started last', () => {
+    const { db, id, store, plank, recentRoutine } = legDay();
+    const rehab = routineWith(db, 'Rehab', [plank]);
+
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    expect(recentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+
+    stopWorkout(db, store, startedAt);
+    startWorkout(db, store, rehab, { workoutId: 'w2', now: startedAt });
+    expect(recentRoutine()).toEqual({ routineId: rehab, routineName: 'Rehab' });
+  });
+
+  it('stays once the Workout ends', () => {
+    const { db, id, store, recentRoutine } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    stopWorkout(db, store, startedAt);
+
+    expect(recentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+  });
+
+  it('does not change when a start is refused', () => {
+    const { db, id, store, plank, recentRoutine } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    const rehab = routineWith(db, 'Rehab', [plank]);
+    const empty = routineWith(db, 'Empty', []);
+
+    startWorkout(db, store, rehab, { workoutId: 'w2', now: startedAt });
+    stopWorkout(db, store, startedAt);
+    startWorkout(db, store, empty, { workoutId: 'w3', now: startedAt });
+
+    expect(recentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
   });
 });
 

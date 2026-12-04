@@ -1,16 +1,20 @@
 import type { Database } from './database';
+import type { RecentRoutine } from './recent-routine';
 import { getRoutine, type RoutineId, type Targets } from './routines';
 import { historyRecords } from './schema';
 import type { SharedWorkoutState } from './shared-workout-state';
 
 /**
- * The running Workout, which the app, the Live Activity and the widget share. On the device this is
- * the native module, and only its Next and Previous change the position.
+ * The running Workout and the most recent Routine, which the app, the Live Activity and the widget
+ * share. On the device this is the native module, and only its Next and Previous change the
+ * position.
  */
 export type WorkoutStateStore = {
   read(): SharedWorkoutState | null;
   start(state: SharedWorkoutState): void;
   end(): void;
+  /** Kept apart from the running Workout, so `end` leaves it for the widget's Start button. */
+  saveRecentRoutine(routine: RecentRoutine): void;
 };
 
 export type StartWorkoutRefusal =
@@ -20,7 +24,8 @@ export type StartWorkoutRefusal =
 
 /**
  * Starts a Workout from a snapshot of the Routine, so editing the Routine later does not change the
- * Workout. Refuses a Routine with no Entries, and refuses while another Workout runs.
+ * Workout, and saves the Routine as the most recent one. Refuses a Routine with no Entries, and
+ * refuses while another Workout runs.
  */
 export function startWorkout(
   db: Database,
@@ -46,6 +51,7 @@ export function startWorkout(
     finished: false,
   };
   store.start(state);
+  store.saveRecentRoutine({ routineId: routine.id, routineName: routine.name });
   return state;
 }
 
