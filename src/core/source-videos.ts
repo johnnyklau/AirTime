@@ -1,12 +1,16 @@
-import { eq } from 'drizzle-orm';
+import { asc, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { Database } from './database';
-import { sourceVideos } from './schema';
+import type { ExerciseId } from './exercises';
+import { exercises, sourceVideos } from './schema';
 
 export type SourceVideoId = number & { readonly __brand: 'SourceVideoId' };
 
 /** `relativePath` is relative to the app's document folder, such as `media/videos/abc.mov`. */
 export type SourceVideo = { id: SourceVideoId; relativePath: string; lengthMs: number };
+
+/** An Exercise that one of a Source Video's Clips shows. */
+export type ClipExercise = { id: ExerciseId; name: string; startMs: number; endMs: number };
 
 const sourceVideoColumns = {
   id: sourceVideos.id,
@@ -33,4 +37,46 @@ export function addSourceVideo(
 
 export function getSourceVideo(db: Database, id: SourceVideoId): SourceVideo | undefined {
   return db.select(sourceVideoColumns).from(sourceVideos).where(eq(sourceVideos.id, id)).get();
+}
+
+/** Every Source Video, newest first, each with the Exercises from its Clips in the order they play. */
+export function listSourceVideos(db: Database): (SourceVideo & { exercises: ClipExercise[] })[] {
+  const videos = db
+    .select(sourceVideoColumns)
+    .from(sourceVideos)
+    .orderBy(desc(sourceVideos.id))
+    .all()
+    .map((video) => ({ ...video, exercises: [] as ClipExercise[] }));
+  const byId = new Map(videos.map((video) => [video.id, video]));
+  const clips = db
+    .select({
+      sourceVideoId: exercises.sourceVideoId,
+      id: exercises.id,
+      name: exercises.name,
+      startMs: exercises.clipStartMs,
+      endMs: exercises.clipEndMs,
+    })
+    .from(exercises)
+    .where(isNotNull(exercises.sourceVideoId))
+    .orderBy(asc(exercises.clipStartMs), asc(exercises.clipEndMs), asc(exercises.id))
+    .all();
+  for (const { sourceVideoId, startMs, endMs, ...exercise } of clips) {
+    if (sourceVideoId === null || startMs === null || endMs === null) continue;
+    byId.get(sourceVideoId)?.exercises.push({ ...exercise, startMs, endMs });
+  }
+  return videos;
+}
+
+/**
+ * Deletes the Source Video. Its Exercises keep their name, notes and Entries, and have no Clip.
+ * The launch cleanup deletes the video file once no row refers to it.
+ */
+export function deleteSourceVideo(db: Database, id: SourceVideoId): void {
+  db.transaction((tx) => {
+    tx.update(exercises)
+      .set({ sourceVideoId: null, clipStartMs: null, clipEndMs: null })
+      .where(eq(exercises.sourceVideoId, id))
+      .run();
+    tx.delete(sourceVideos).where(eq(sourceVideos.id, id)).run();
+  });
 }

@@ -40,6 +40,30 @@ export function formatClipTime(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/** The Exercise's Clip with the Source Video it is in, so its times can be changed. */
+export function getClipToChange(
+  db: Database,
+  id: ExerciseId,
+): { video: SourceVideo; startMs: number; endMs: number } | undefined {
+  const row = db
+    .select({
+      video: {
+        id: sourceVideos.id,
+        relativePath: sourceVideos.relativePath,
+        lengthMs: sourceVideos.lengthMs,
+      },
+      startMs: exercises.clipStartMs,
+      endMs: exercises.clipEndMs,
+    })
+    .from(exercises)
+    .innerJoin(sourceVideos, eq(exercises.sourceVideoId, sourceVideos.id))
+    .where(eq(exercises.id, id))
+    .get();
+  if (!row || row.startMs === null || row.endMs === null) return undefined;
+  return { video: row.video, startMs: row.startMs, endMs: row.endMs };
+}
+
+
 export function getExerciseClip(db: Database, id: ExerciseId): PlayableClip | undefined {
   const row = db
     .select({

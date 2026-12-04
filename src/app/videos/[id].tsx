@@ -3,10 +3,10 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { clipProblems } from '@/components/clip-problems';
 import { RoutineOffer } from '@/components/routine-offer';
 import {
   type Clip,
-  type ClipProblem,
   createExercise,
   defaultClipName,
   type Exercise,
@@ -26,12 +26,6 @@ type Marking =
   | { step: 'end'; startMs: number }
   | { step: 'name'; clip: Clip }
   | { step: 'offer'; exercises: Exercise[]; leave: () => void };
-
-const clipProblems: Record<ClipProblem, string> = {
-  'start-not-before-end':
-    'The end must come after the start. Move past the start, then mark the end.',
-  'outside-video': 'The Clip must be inside the video.',
-};
 
 export default function MarkClipsScreen() {
   const db = useDatabase();

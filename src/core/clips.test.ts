@@ -6,7 +6,10 @@ import {
   createExercise,
   defaultClipName,
   type ExerciseName,
+  getClipToChange,
+  getExercise,
   getExerciseClip,
+  setExerciseClip,
   getSourceVideo,
   listExercises,
   parseClip,
@@ -181,5 +184,49 @@ describe('reading a Source Video id from a route', () => {
     for (const text of ['', 'new', '0', '-1', '1.5']) {
       expect(parseSourceVideoId(text)).toBeUndefined();
     }
+  });
+});
+
+describe('changing a Clip', () => {
+  it('plays the new times and keeps the Exercise and the other Clips in the video', () => {
+    const { db, video } = withThirtySecondVideo();
+    const squat = createExercise(db, {
+      name: named('Goblet squat'),
+      notes: 'Heels down',
+      clip: clipIn(video, 0, 8_000),
+    });
+    const lunge = createExercise(db, { name: named('Lunge'), clip: clipIn(video, 8_000, 15_000) });
+
+    setExerciseClip(db, squat.id, clipIn(video, 1_500, 7_250));
+
+    expect(getExerciseClip(db, squat.id)).toEqual({
+      startMs: 1_500,
+      endMs: 7_250,
+      videoPath: 'media/videos/reel.mov',
+    });
+    expect(getExercise(db, squat.id)).toEqual({
+      id: squat.id,
+      name: 'Goblet squat',
+      notes: 'Heels down',
+    });
+    expect(getExerciseClip(db, lunge.id)).toMatchObject({ startMs: 8_000, endMs: 15_000 });
+  });
+
+  it('starts from the current times and the whole Source Video', () => {
+    const { db, video } = withThirtySecondVideo();
+    const squat = createExercise(db, {
+      name: named('Goblet squat'),
+      clip: clipIn(video, 2_000, 9_000),
+    });
+
+    expect(getClipToChange(db, squat.id)).toEqual({ video, startMs: 2_000, endMs: 9_000 });
+  });
+
+  it('has nothing to change for an Exercise without a Clip', () => {
+    const db = createTestDatabase();
+
+    const chinTuck = createExercise(db, { name: named('Chin tuck') });
+
+    expect(getClipToChange(db, chinTuck.id)).toBeUndefined();
   });
 });
