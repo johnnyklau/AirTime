@@ -1,4 +1,5 @@
 import AppIntents
+import WidgetKit
 import WorkoutLiveActivity
 import WorkoutPosition
 
@@ -12,6 +13,7 @@ struct NextEntryIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         try WorkoutStateStore.appGroup()?.next()
         await WorkoutLiveActivities.sync()
+        WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }
@@ -23,6 +25,7 @@ struct PreviousEntryIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         try WorkoutStateStore.appGroup()?.previous()
         await WorkoutLiveActivities.sync()
+        WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }

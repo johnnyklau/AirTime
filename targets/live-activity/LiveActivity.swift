@@ -3,10 +3,12 @@ import SwiftUI
 import WidgetKit
 import WorkoutLiveActivity
 
+// apple-targets makes one widget extension per app, so the home screen widget lives here too.
 @main
 struct LiveActivityBundle: WidgetBundle {
     var body: some Widget {
         WorkoutLiveActivityWidget()
+        WorkoutWidget()
     }
 }
 
