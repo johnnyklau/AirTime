@@ -3,9 +3,14 @@ import Foundation
 /// The Routine of the most recently started Workout. The app saves it when a Workout starts, and
 /// the widget offers to start it again. It lives in its own file, apart from the running Workout,
 /// so starting and ending Workouts never write over it.
-public struct RecentRoutine: Codable, Equatable, Sendable {
+public struct RecentRoutine: Codable, Hashable, Sendable {
     public let routineId: Int
     public let routineName: String
+
+    public init(routineId: Int, routineName: String) {
+        self.routineId = routineId
+        self.routineName = routineName
+    }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)

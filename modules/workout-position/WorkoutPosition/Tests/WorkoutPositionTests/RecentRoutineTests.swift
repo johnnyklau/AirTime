@@ -54,8 +54,7 @@ func recentRoutineExampleNames() throws -> [String] {
     @Test func readsBackTheLastRoutineSaved() throws {
         let store = try emptyStore()
         try store.save(try recentRoutineExample("leg-day.json"))
-        let rehab = try JSONDecoder().decode(
-            RecentRoutine.self, from: Data(#"{"routineId": 9, "routineName": "Rehab"}"#.utf8))
+        let rehab = RecentRoutine(routineId: 9, routineName: "Rehab")
         try store.save(rehab)
         #expect(try store.read() == rehab)
     }
