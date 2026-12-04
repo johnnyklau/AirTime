@@ -20,6 +20,19 @@ public struct WorkoutStateStore: Sendable {
         return try JSONDecoder().decode(WorkoutState.self, from: Data(contentsOf: fileURL))
     }
 
+    /// Saves a new Workout in place of any that was running.
+    public func start(_ state: WorkoutState) throws {
+        try withExclusiveLock { try save(state) }
+    }
+
+    /// Deletes the running Workout. Ending when none is running does nothing.
+    public func end() throws {
+        try withExclusiveLock {
+            guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+            try FileManager.default.removeItem(at: fileURL)
+        }
+    }
+
     @discardableResult
     public func next(at now: Date = Date()) throws -> WorkoutState? {
         try update { $0.next(at: now) }
@@ -34,9 +47,19 @@ public struct WorkoutStateStore: Sendable {
         try withExclusiveLock {
             guard var state = try read() else { return nil }
             change(&state)
-            try JSONEncoder().encode(state).write(to: fileURL, options: .atomic)
+            try save(state)
             return state
         }
+    }
+
+    private func save(_ state: WorkoutState) throws {
+        #if canImport(Darwin)
+        // The Live Activity and the widget read the file while the phone is locked.
+        let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        #else
+        let options: Data.WritingOptions = .atomic
+        #endif
+        try JSONEncoder().encode(state).write(to: fileURL, options: options)
     }
 
     private func withExclusiveLock<T>(_ body: () throws -> T) throws -> T {

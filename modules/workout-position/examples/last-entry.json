@@ -1,8 +1,10 @@
 {
   "workoutId": "4f9c2d1e-8b7a-4c3d-9e2f-1a2b3c4d5e6f",
   "routineName": "Leg day",
+  "startedAtMs": 1796317200000,
   "entries": [
     {
+      "exerciseId": 3,
       "exerciseName": "Goblet squat",
       "targets": {
         "sets": 3,
@@ -10,6 +12,7 @@
       }
     },
     {
+      "exerciseId": 7,
       "exerciseName": "Side plank",
       "targets": {
         "sets": 2,
@@ -17,6 +20,7 @@
       }
     },
     {
+      "exerciseId": 12,
       "exerciseName": "Chin tuck",
       "targets": {}
     }

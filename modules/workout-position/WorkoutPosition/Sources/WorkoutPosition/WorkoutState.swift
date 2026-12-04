@@ -2,6 +2,7 @@ import Foundation
 
 public struct WorkoutState: Codable, Equatable, Sendable {
     public struct Entry: Codable, Equatable, Sendable {
+        public let exerciseId: Int
         public let exerciseName: String
         public let targets: Targets
     }
@@ -14,6 +15,7 @@ public struct WorkoutState: Codable, Equatable, Sendable {
 
     public let workoutId: String
     public let routineName: String
+    public let startedAtMs: Int64
     public let entries: [Entry]
     public private(set) var position: Int
     public private(set) var lastTapAtMs: Int64
@@ -39,6 +41,7 @@ public struct WorkoutState: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         workoutId = try container.decode(String.self, forKey: .workoutId)
         routineName = try container.decode(String.self, forKey: .routineName)
+        startedAtMs = try container.decode(Int64.self, forKey: .startedAtMs)
         entries = try container.decode([Entry].self, forKey: .entries)
         position = try container.decode(Int.self, forKey: .position)
         lastTapAtMs = try container.decode(Int64.self, forKey: .lastTapAtMs)

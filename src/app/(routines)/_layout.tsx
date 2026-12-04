@@ -12,6 +12,7 @@ export default function RoutinesLayout() {
         options={{ title: 'Add Exercises', presentation: 'modal' }}
       />
       <Stack.Screen name="entries/[id]" options={{ title: 'Entry' }} />
+      <Stack.Screen name="workout" options={{ title: 'Workout' }} />
     </Stack>
   );
 }

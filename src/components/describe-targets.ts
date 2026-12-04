@@ -1,4 +1,5 @@
-import type { Targets } from '@/core';
+/** An Entry's Targets, or a Workout Entry's, which leaves out the Targets it does not have. */
+type Targets = { sets?: number | null; reps?: number | null; holdSeconds?: number | null };
 
 function count(value: number, one: string, many: string) {
   return `${value} ${value === 1 ? one : many}`;

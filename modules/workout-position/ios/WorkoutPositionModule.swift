@@ -9,6 +9,14 @@ public class WorkoutPositionModule: Module {
             try encode(try store().read())
         }
 
+        Function("start") { (json: String) in
+            try store().start(try JSONDecoder().decode(WorkoutState.self, from: Data(json.utf8)))
+        }
+
+        Function("end") {
+            try store().end()
+        }
+
         Function("next") { () -> String? in
             try encode(try store().next())
         }

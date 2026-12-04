@@ -123,6 +123,24 @@ func canonicalJSON(_ data: Data) throws -> String {
         #expect(returned?.position == 2)
     }
 
+    @Test func startSavesTheWorkoutInPlaceOfTheRunningOne() throws {
+        let store = try storeHolding("finished.json")
+        let started = try example("first-entry.json")
+        try store.start(started)
+        #expect(try store.read() == started)
+        try store.next(at: tapTime)
+        #expect(try store.read()?.position == 1)
+    }
+
+    @Test func endDeletesTheWorkoutSoTapsDoNothing() throws {
+        let store = try storeHolding("middle-entry.json")
+        try store.end()
+        #expect(try store.read() == nil)
+        #expect(try store.next(at: tapTime) == nil)
+        #expect(FileManager.default.fileExists(atPath: store.fileURL.path) == false)
+        try store.end()
+    }
+
     @Test func withNoWorkoutRunningReadsNothingAndCreatesNothing() throws {
         let store = try storeHolding(nil)
         #expect(try store.read() == nil)
