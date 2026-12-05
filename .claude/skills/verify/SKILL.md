@@ -16,6 +16,18 @@ description: Check that a change to AirTime works before you call it done. Use a
 
 **Screens (`src/app/`, `src/components/`).** Run the app on the iOS simulator with `npx expo run:ios`. Go to the screen you changed. Take a screenshot with `xcrun simctl io booted screenshot <file>.png`, look at it, and report what it shows. A Release build hides errors that React Native and Expo Router throw only in development, so a screen seen only in a Release build is not checked. Say so in your report.
 
+**Adding videos (`src/app/videos/index.tsx`, `src/media/`).** The simulator cannot pick videos without taps, so test on a physical iPhone with `npx expo run:ios --device`. Have at least five videos in Photos, one of them large or only in iCloud. Check each item:
+
+- Tap Add. The picker lets you select several videos and numbers them in the order you tap them.
+- Pick exactly one video. AirTime opens Mark Clips for it.
+- Pick three videos. After the picker closes, the Videos tab shows "Preparing Media..." in gray at the top, readable in light and dark mode, and Add is dimmed. When it goes away, AirTime stays on the Videos tab, the three videos are listed, and the last one you tapped is at the top.
+- Pick a large or iCloud video with two others. "Preparing Media..." stays until all three are listed.
+- Cancel the picker. Nothing is added, and Add works again.
+- Fill the iPhone until it has less free space than the next video needs, then pick several videos. AirTime shows Not enough space with how many it added, and only those are listed.
+- Force-quit AirTime during "Preparing Media..." and open it again. Every listed video plays.
+
+Report each item as passed or failed.
+
 **Workout position package (`modules/workout-position/WorkoutPosition/`, `modules/workout-position/examples/`).** `npm run verify` is enough. A new rule needs a test in `WorkoutPosition/Tests/`. A change to the shared Workout state's shape also changes `src/core/shared-workout-state.ts` and the example files, and both test suites must pass.
 
 **Workout position native module (`modules/workout-position/ios/`).** Rebuild with `npx expo run:ios`, as for native config below.
