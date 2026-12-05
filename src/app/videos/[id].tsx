@@ -3,6 +3,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { ClipNudges } from '@/components/clip-nudges';
 import { clipProblems } from '@/components/clip-problems';
 import { RoutineOffer } from '@/components/routine-offer';
 import {
@@ -45,7 +46,9 @@ export default function MarkClipsScreen() {
 function ClipMarker({ video }: { video: SourceVideo }) {
   const db = useDatabase();
   const { colors } = useTheme();
-  const player = useVideoPlayer(mediaUri(video.relativePath));
+  const player = useVideoPlayer(mediaUri(video.relativePath), (created) => {
+    created.muted = true;
+  });
   const [marking, setMarking] = useState<Marking>({ step: 'start' });
   const [nameText, setNameText] = useState('');
   const [marked, setMarked] = useState<{ exercise: Exercise; clip: Clip }[]>([]);
@@ -88,6 +91,7 @@ function ClipMarker({ video }: { video: SourceVideo }) {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
     >
       <VideoView player={player} style={styles.video} contentFit="contain" nativeControls />
@@ -115,9 +119,14 @@ function ClipMarker({ video }: { video: SourceVideo }) {
       {marking.step === 'name' && (
         <>
           <Text style={[styles.hint, text]}>
-            Name the Exercise in {formatClipTime(marking.clip.startMs)}–
-            {formatClipTime(marking.clip.endMs)}.
+            Nudge the start or end if it is off, then name the Exercise.
           </Text>
+          <ClipNudges
+            video={video}
+            times={marking.clip}
+            player={player}
+            onChange={(clip) => setMarking({ step: 'name', clip })}
+          />
           <TextInput
             style={[
               styles.input,
@@ -127,7 +136,6 @@ function ClipMarker({ video }: { video: SourceVideo }) {
             value={nameText}
             onChangeText={setNameText}
             placeholder={defaultClipName(marking.clip)}
-            autoFocus
             returnKeyType="done"
             onSubmitEditing={() => save(marking.clip, parseExerciseName(nameText))}
           />

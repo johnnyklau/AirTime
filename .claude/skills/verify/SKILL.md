@@ -28,6 +28,18 @@ description: Check that a change to AirTime works before you call it done. Use a
 
 Report each item as passed or failed.
 
+**Clip nudges (`src/components/clip-nudges.tsx`, `src/components/play-range.ts`).** The simulator cannot tap, so check on a physical iPhone with `npx expo run:ios --device`, a development build. Use a Source Video at least 10 seconds long. In Mark Clips, mark a start and an end a few seconds apart, then check each item:
+
+- Start and End show times to the tenth of a second, and each has −1 s, −0.1 s, +0.1 s and +1 s.
+- Tap +0.1 s on Start. Start goes up by 0.1. The video plays from about a second before the new start to about a second after it, starts muted, then stops on the new start.
+- Tap each of the eight buttons once. Only the nudged time changes, by the step on the button, and each tap replays around the edge it moved.
+- Tap several nudges quickly. Each tap restarts the preview around the latest time, and the video stops on it.
+- Nudge Start until it is 0.1 s before End. +0.1 s and +1 s on Start, and −0.1 s and −1 s on End, are dimmed and do nothing.
+- Mark a Clip that starts in the first second. −1 s on Start is dimmed. Nudge Start to 0:00.0. −0.1 s is dimmed too.
+- Mark a Clip that ends in the last second of the video. +1 s on End is dimmed. Nudge End to the video's end. +0.1 s is dimmed too, and the preview stops on the last frame.
+- The keyboard does not open on Mark end. Tap the name field. The keyboard opens and the field stays in view. Save. The Clip under Marked here shows the nudged times, and the Exercise plays the nudged range.
+- Open that Exercise's Change Clip. The same nudges and previews work there, and Set start here and Set end here still set the edge to where the video is. Save. The Exercise plays the new range.
+
 **Workout position package (`modules/workout-position/WorkoutPosition/`, `modules/workout-position/examples/`).** `npm run verify` is enough. A new rule needs a test in `WorkoutPosition/Tests/`. A change to the shared Workout state's shape also changes `src/core/shared-workout-state.ts` and the example files, and both test suites must pass.
 
 **Workout position native module (`modules/workout-position/ios/`).** Rebuild with `npx expo run:ios`, as for native config below.

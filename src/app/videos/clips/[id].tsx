@@ -1,12 +1,12 @@
 import { useLocalSearchParams, useRouter, useTheme } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
+import { ClipNudges } from '@/components/clip-nudges';
 import { clipProblems } from '@/components/clip-problems';
 import {
   type Exercise,
-  formatClipTime,
   getClipToChange,
   getExercise,
   parseClip,
@@ -51,6 +51,7 @@ function ClipTimesEditor({
   const router = useRouter();
   const { colors } = useTheme();
   const player = useVideoPlayer(mediaUri(video.relativePath), (created) => {
+    created.muted = true;
     created.currentTime = initialTimes.startMs / 1000;
   });
   const [times, setTimes] = useState(initialTimes);
@@ -82,17 +83,20 @@ function ClipTimesEditor({
       </Text>
       <VideoView player={player} style={styles.video} contentFit="contain" nativeControls />
       <Text style={[styles.hint, text]}>
-        Play or scrub to a new start or end, then set it to where the video is.
+        Play or scrub to a new start or end and set it there, or nudge it.
       </Text>
-      <TimeRow
-        label="Start"
-        ms={times.startMs}
-        onSet={() => setTimes((current) => ({ ...current, startMs: playerTimeMs() }))}
-      />
-      <TimeRow
-        label="End"
-        ms={times.endMs}
-        onSet={() => setTimes((current) => ({ ...current, endMs: playerTimeMs() }))}
+      <ClipNudges
+        video={video}
+        times={times}
+        player={player}
+        onChange={setTimes}
+        onSetHere={(edge) =>
+          setTimes((current) =>
+            edge === 'start'
+              ? { ...current, startMs: playerTimeMs() }
+              : { ...current, endMs: playerTimeMs() },
+          )
+        }
       />
       <Pressable style={[styles.save, { backgroundColor: colors.primary }]} onPress={save}>
         <Text style={styles.saveText}>Save</Text>
@@ -101,37 +105,11 @@ function ClipTimesEditor({
   );
 }
 
-function TimeRow({ label, ms, onSet }: { label: string; ms: number; onSet: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.row, { backgroundColor: colors.card }]}>
-      <Text style={[styles.rowLabel, { color: colors.text }]}>
-        {label} {formatClipTime(ms)}
-      </Text>
-      <Pressable style={styles.set} onPress={onSet}>
-        <Text style={[styles.setText, { color: colors.primary }]}>
-          Set {label.toLowerCase()} here
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 12 },
   name: { fontSize: 22, fontWeight: '600' },
   video: { width: '100%', height: 380, backgroundColor: 'black', borderRadius: 12 },
   hint: { fontSize: 15, opacity: 0.7, textAlign: 'center' },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 10,
-    paddingLeft: 16,
-  },
-  rowLabel: { fontSize: 17, fontVariant: ['tabular-nums'] },
-  set: { paddingVertical: 12, paddingHorizontal: 16 },
-  setText: { fontSize: 17 },
   save: { borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 8 },
   saveText: { color: 'white', fontSize: 17, fontWeight: '600' },
 });
