@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   addEntry,
   addSourceVideo,
+  addSourceVideos,
   type Clip,
   createExercise,
   createRoutine,
@@ -14,6 +15,7 @@ import {
   getRoutine,
   getSourceVideo,
   listSourceVideos,
+  NotEnoughSpaceError,
   parseClip,
   parseExerciseName,
   parseRoutineName,
@@ -144,5 +146,100 @@ describe('deleting a Source Video', () => {
     deleteSourceVideo(db, reel.id);
 
     expect(findUnreferencedMedia(db, stored)).toEqual(['media/videos/reel.mov']);
+  });
+});
+
+describe('adding several Source Videos at once', () => {
+  /** Copies `picked/<name>` to `media/videos/<name>`, slower for earlier videos, and records each copy. */
+  function fakeStorage({ unreadable = [] as string[], noSpaceFor = [] as string[] } = {}) {
+    const copied: string[] = [];
+    let pending = 3;
+    async function copy(uri: string): Promise<string> {
+      const name = uri.replace('picked/', '');
+      await new Promise((resolve) => setTimeout(resolve, 5 * pending--));
+      if (noSpaceFor.includes(name)) throw new NotEnoughSpaceError(900_000_000, 100_000_000);
+      if (unreadable.includes(name)) throw new Error(`Cannot read ${uri}`);
+      copied.push(name);
+      return `media/videos/${name}`;
+    }
+    return { copy, copied };
+  }
+
+  const picked = (name: string, lengthMs: number | null = 30_000) => ({
+    uri: `picked/${name}`,
+    lengthMs,
+  });
+
+  function savedPaths(db: Database) {
+    return listSourceVideos(db)
+      .map((saved) => saved.relativePath)
+      .reverse();
+  }
+
+  it('adds each picked video as a Source Video in the order picked', async () => {
+    const db = createTestDatabase();
+    const { copy } = fakeStorage();
+
+    const result = await addSourceVideos(
+      db,
+      [picked('a.mov', 10_000), picked('b.mov', 20_000), picked('c.mov', 30_000)],
+      copy,
+    );
+
+    expect(result).toEqual({
+      added: [
+        expect.objectContaining({ relativePath: 'media/videos/a.mov', lengthMs: 10_000 }),
+        expect.objectContaining({ relativePath: 'media/videos/b.mov', lengthMs: 20_000 }),
+        expect.objectContaining({ relativePath: 'media/videos/c.mov', lengthMs: 30_000 }),
+      ],
+      unreadable: 0,
+    });
+    expect(savedPaths(db)).toEqual([
+      'media/videos/a.mov',
+      'media/videos/b.mov',
+      'media/videos/c.mov',
+    ]);
+  });
+
+  it('adds the others when a video cannot be read, and counts the ones it could not add', async () => {
+    const db = createTestDatabase();
+    const { copy, copied } = fakeStorage({ unreadable: ['b.mov'] });
+
+    const result = await addSourceVideos(
+      db,
+      [picked('a.mov'), picked('b.mov'), picked('no-length.mov', null), picked('c.mov')],
+      copy,
+    );
+
+    expect(result.unreadable).toBe(2);
+    expect(result.notEnoughSpace).toBeUndefined();
+    expect(savedPaths(db)).toEqual(['media/videos/a.mov', 'media/videos/c.mov']);
+    expect(copied).toEqual(['a.mov', 'c.mov']);
+  });
+
+  it('stops when the phone runs out of space and keeps the videos already added', async () => {
+    const db = createTestDatabase();
+    const { copy, copied } = fakeStorage({ noSpaceFor: ['b.mov'] });
+
+    const result = await addSourceVideos(
+      db,
+      [picked('a.mov'), picked('b.mov'), picked('c.mov')],
+      copy,
+    );
+
+    expect(result.added.map((added) => added.relativePath)).toEqual(['media/videos/a.mov']);
+    expect(result.notEnoughSpace).toBeInstanceOf(NotEnoughSpaceError);
+    expect(result.notEnoughSpace).toMatchObject({ neededBytes: 900_000_000, freeBytes: 100_000_000 });
+    expect(savedPaths(db)).toEqual(['media/videos/a.mov']);
+    expect(copied).toEqual(['a.mov']);
+  });
+
+  it('saves no Source Video for a video whose copy failed', async () => {
+    const db = createTestDatabase();
+    const { copy } = fakeStorage({ unreadable: ['a.mov'], noSpaceFor: ['b.mov'] });
+
+    await addSourceVideos(db, [picked('a.mov'), picked('b.mov')], copy);
+
+    expect(listSourceVideos(db)).toEqual([]);
   });
 });

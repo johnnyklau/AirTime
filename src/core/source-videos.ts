@@ -2,6 +2,7 @@ import { asc, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { Database } from './database';
 import type { ExerciseId } from './exercises';
+import { NotEnoughSpaceError } from './media';
 import { exercises, sourceVideos } from './schema';
 
 export type SourceVideoId = number & { readonly __brand: 'SourceVideoId' };
@@ -33,6 +34,49 @@ export function addSourceVideo(
     .values({ relativePath, lengthMs: Math.round(lengthMs) })
     .returning(sourceVideoColumns)
     .get();
+}
+
+/** A video the Photos picker returned. `lengthMs` is missing when the picker could not read it. */
+export type PickedVideo = { uri: string; lengthMs?: number | null };
+
+export type AddedSourceVideos = {
+  /** In the order picked. */
+  added: SourceVideo[];
+  /** Picked videos that could not be read or copied. */
+  unreadable: number;
+  /** Set when the phone ran out of space. No video after the one that did not fit was tried. */
+  notEnoughSpace?: NotEnoughSpaceError;
+};
+
+/**
+ * Copies and saves each picked video, one at a time in the order picked. `copy` puts the file in app
+ * storage and returns its relative path, and the Source Video is saved only after it returns. A video
+ * that cannot be read or copied is counted and skipped. `NotEnoughSpaceError` from `copy` stops the
+ * batch and keeps the videos already added.
+ */
+export async function addSourceVideos(
+  db: Database,
+  picked: readonly PickedVideo[],
+  copy: (uri: string) => Promise<string>,
+): Promise<AddedSourceVideos> {
+  const added: SourceVideo[] = [];
+  let unreadable = 0;
+  for (const { uri, lengthMs } of picked) {
+    if (!lengthMs || Math.round(lengthMs) <= 0) {
+      unreadable += 1;
+      continue;
+    }
+    let relativePath: string;
+    try {
+      relativePath = await copy(uri);
+    } catch (error) {
+      if (error instanceof NotEnoughSpaceError) return { added, unreadable, notEnoughSpace: error };
+      unreadable += 1;
+      continue;
+    }
+    added.push(addSourceVideo(db, { relativePath, lengthMs }));
+  }
+  return { added, unreadable };
 }
 
 export function getSourceVideo(db: Database, id: SourceVideoId): SourceVideo | undefined {
