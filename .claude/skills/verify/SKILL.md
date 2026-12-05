@@ -97,6 +97,21 @@ Then check the home screen widget. Delete AirTime first, so no Workout was ever 
 - Finish on the last Entry from the widget. The widget shows the Routine's name with **Start**, and the Live Activity disappears. Open AirTime. History shows the Workout as finished.
 - Tap **Start** on the widget. AirTime opens with that Workout started on its first Entry, and the Live Activity appears. Go back. The Routine and then the Routines tab are underneath.
 - Remove every Entry from the most recent Routine, then tap **Start**. AirTime opens the Routine and says it has no Entries.
-- Delete the most recent Routine, then tap **Start**. AirTime opens the Routines tab and says the Routine no longer exists.
+- Rename the most recent Routine in AirTime. The widget shows the new name with **Start**. Rename another Routine. The widget keeps the most recent one.
+- Delete another Routine. The widget keeps the most recent one. Delete the most recent Routine. The widget shows **Create a routine**.
+
+Then check a Workout left for more than 3 hours. In Settings, General, Date & Time, turn off Set Automatically so you can move the clock. Start a Workout of at least three Entries, tap Next once, and lock the phone. Check each item, then turn Set Automatically back on:
+
+- Move the clock 2 hours 50 minutes ahead. The widget and the Live Activity still show the Workout on its second Entry, and Next moves both.
+- Move the clock 3 hours 10 minutes past that tap. Tap Next on the Live Activity. The Entry does not change, and the Live Activity disappears.
+- The widget shows the Routine's name with **Start**. If it still shows the Workout, tap Next on it. The Entry does not change, and it shows **Start**.
+- Open AirTime. No Workout is running, and History shows the Workout as stopped early with 2 of its Entries reached.
+
+Report each item as passed or failed.
+
+**A shared file that cannot be read (`src/core/shared-files.ts`).** Check on the simulator, which lets you write the App Group files. Install a build of AirTime, start a Workout, and quit AirTime. Find the App Group folder with `xcrun simctl get_app_container booted com.feeshsushi.AirTime group.com.feeshsushi.AirTime`, then check each item:
+
+- Write `{"workoutId": 1}` to `workout-state.json` in that folder and open AirTime. The Routines tab opens with no running Workout, and `workout-state.json` is gone.
+- Write `{"routineId": 0}` to `recent-routine.json` and rename any Routine in AirTime. AirTime saves the name, and `recent-routine.json` is gone.
 
 Report each item as passed or failed.
