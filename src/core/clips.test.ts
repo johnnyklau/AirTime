@@ -6,12 +6,14 @@ import {
   createExercise,
   defaultClipName,
   type ExerciseName,
+  formatClipTimeTenths,
   getClipToChange,
   getExercise,
   getExerciseClip,
   setExerciseClip,
   getSourceVideo,
   listExercises,
+  nudgeClip,
   parseClip,
   parseExerciseName,
   parseSourceVideoId,
@@ -228,5 +230,69 @@ describe('changing a Clip', () => {
     const chinTuck = createExercise(db, { name: named('Chin tuck') });
 
     expect(getClipToChange(db, chinTuck.id)).toBeUndefined();
+  });
+});
+
+describe('nudging a Clip', () => {
+  it('moves only the nudged edge, by the nudge', () => {
+    const { video } = withThirtySecondVideo();
+    const clip = clipIn(video, 5_000, 12_000);
+
+    expect(nudgeClip(video, clip, 'start', -1_000)).toEqual(clipIn(video, 4_000, 12_000));
+    expect(nudgeClip(video, clip, 'start', 100)).toEqual(clipIn(video, 5_100, 12_000));
+    expect(nudgeClip(video, clip, 'end', -100)).toEqual(clipIn(video, 5_000, 11_900));
+    expect(nudgeClip(video, clip, 'end', 1_000)).toEqual(clipIn(video, 5_000, 13_000));
+  });
+
+  it('lets the start reach the beginning of the Source Video but not go before it', () => {
+    const { video } = withThirtySecondVideo();
+
+    expect(nudgeClip(video, clipIn(video, 1_000, 8_000), 'start', -1_000)).toMatchObject({
+      startMs: 0,
+    });
+    expect(nudgeClip(video, clipIn(video, 0, 8_000), 'start', -100)).toBe('outside-video');
+    expect(nudgeClip(video, clipIn(video, 500, 8_000), 'start', -1_000)).toBe('outside-video');
+  });
+
+  it('lets the end reach the end of the Source Video but not go past it', () => {
+    const { video } = withThirtySecondVideo();
+
+    expect(nudgeClip(video, clipIn(video, 20_000, 29_900), 'end', 100)).toMatchObject({
+      endMs: 30_000,
+    });
+    expect(nudgeClip(video, clipIn(video, 20_000, 30_000), 'end', 100)).toBe('outside-video');
+    expect(nudgeClip(video, clipIn(video, 20_000, 29_500), 'end', 1_000)).toBe('outside-video');
+  });
+
+  it('refuses to move the start onto or past the end', () => {
+    const { video } = withThirtySecondVideo();
+
+    expect(nudgeClip(video, clipIn(video, 5_000, 5_100), 'start', 100)).toBe(
+      'start-not-before-end',
+    );
+    expect(nudgeClip(video, clipIn(video, 5_000, 5_500), 'start', 1_000)).toBe(
+      'start-not-before-end',
+    );
+    expect(nudgeClip(video, clipIn(video, 5_000, 5_200), 'start', 100)).toMatchObject({
+      startMs: 5_100,
+      endMs: 5_200,
+    });
+  });
+
+  it('refuses to move the end onto or before the start', () => {
+    const { video } = withThirtySecondVideo();
+
+    expect(nudgeClip(video, clipIn(video, 5_000, 5_100), 'end', -100)).toBe(
+      'start-not-before-end',
+    );
+    expect(nudgeClip(video, clipIn(video, 5_000, 5_900), 'end', -1_000)).toBe(
+      'start-not-before-end',
+    );
+  });
+
+  it('shows a time to the tenth of a second', () => {
+    expect(formatClipTimeTenths(0)).toBe('0:00.0');
+    expect(formatClipTimeTenths(5_449)).toBe('0:05.4');
+    expect(formatClipTimeTenths(65_100)).toBe('1:05.1');
   });
 });
