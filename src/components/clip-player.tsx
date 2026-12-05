@@ -1,29 +1,19 @@
-import { useEvent, useEventListener } from 'expo';
+import { useEvent } from 'expo';
 import { useVideoPlayer, type VideoPlayer, VideoView } from 'expo-video';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { PlayableClip } from '@/core';
 import { mediaUri } from '@/media/media-files';
 
+import { usePlayRange } from './play-range';
+
 /** Loops only the Clip's time range, starting muted. A tap turns the sound on or off. */
 export function ClipPlayer({ clip }: { clip: PlayableClip }) {
-  const startSeconds = clip.startMs / 1000;
-  const endSeconds = clip.endMs / 1000;
   const player = useVideoPlayer(mediaUri(clip.videoPath), (created) => {
     created.muted = true;
-    created.timeUpdateEventInterval = 0.05;
-    created.currentTime = startSeconds;
-    created.play();
   });
   const { muted } = useEvent(player, 'mutedChange', { muted: player.muted });
-
-  useEventListener(player, 'timeUpdate', ({ currentTime }) => {
-    if (currentTime < startSeconds || currentTime >= endSeconds) seek(player, startSeconds);
-  });
-  useEventListener(player, 'playToEnd', () => {
-    seek(player, startSeconds);
-    player.play();
-  });
+  usePlayRange(player, clip);
 
   return (
     <Pressable
@@ -39,11 +29,7 @@ export function ClipPlayer({ clip }: { clip: PlayableClip }) {
   );
 }
 
-// The player is a native object that outlives renders, so it is changed through these helpers.
-function seek(player: VideoPlayer, seconds: number) {
-  player.currentTime = seconds;
-}
-
+// The player is a native object that outlives renders, so it is changed through this helper.
 function setMuted(player: VideoPlayer, muted: boolean) {
   player.muted = muted;
 }
