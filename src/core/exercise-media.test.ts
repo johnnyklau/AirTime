@@ -4,6 +4,7 @@ import {
   addSourceVideo,
   type Clip,
   createExercise,
+  editExercise,
   type ExerciseName,
   findUnreferencedMedia,
   getExercise,
@@ -49,7 +50,10 @@ describe('a photo on an Exercise', () => {
     expect(setExercisePhoto(db, chinTuck.id, 'media/photos/chin-tuck.jpg')).toBeUndefined();
 
     expect(getExercisePhoto(db, chinTuck.id)).toBe('media/photos/chin-tuck.jpg');
-    expect(getExercise(db, chinTuck.id)).toMatchObject({ name: 'Chin tuck', notes: '10 slow reps' });
+    expect(getExercise(db, chinTuck.id)).toMatchObject({
+      name: 'Chin tuck',
+      notes: '10 slow reps',
+    });
   });
 
   it('can be replaced, and the old photo file is no longer kept', () => {
@@ -76,7 +80,9 @@ describe('a photo on an Exercise', () => {
 
     expect(getExercisePhoto(db, plank.id)).toBeUndefined();
     expect(getExercise(db, plank.id)).toMatchObject({ name: 'Plank', notes: 'Squeeze glutes' });
-    expect(findUnreferencedMedia(db, ['media/photos/plank.jpg'])).toEqual(['media/photos/plank.jpg']);
+    expect(findUnreferencedMedia(db, ['media/photos/plank.jpg'])).toEqual([
+      'media/photos/plank.jpg',
+    ]);
   });
 
   it('belongs to one Exercise only', () => {
@@ -113,6 +119,30 @@ describe('a Clip attached to an Exercise later', () => {
   });
 });
 
+describe('a Clip saved with a new name', () => {
+  it('renames the Exercise and keeps notes edited since the Clip screen opened', () => {
+    const { db, clip } = withVideo();
+    const squat = createExercise(db, { name: named('Clip 0:02–0:09'), clip });
+    editExercise(db, squat.id, { name: named('Clip 0:02–0:09'), notes: 'Heels down' });
+
+    expect(setExerciseClip(db, squat.id, clip, named('Goblet squat'))).toBeUndefined();
+
+    expect(getExercise(db, squat.id)).toMatchObject({ name: 'Goblet squat', notes: 'Heels down' });
+  });
+
+  it('keeps the old name when the Clip is refused', () => {
+    const { db, clip } = withVideo();
+    const squat = createExercise(db, {
+      name: named('Goblet squat'),
+      photoPath: 'media/photos/squat.jpg',
+    });
+
+    expect(setExerciseClip(db, squat.id, clip, named('Lunge'))).toBe('exercise-has-photo');
+
+    expect(getExercise(db, squat.id)?.name).toBe('Goblet squat');
+  });
+});
+
 describe('an Exercise never has both a Clip and a photo', () => {
   it('refuses a photo on an Exercise that has a Clip, and keeps the Clip', () => {
     const { db, clip } = withVideo();
@@ -142,7 +172,11 @@ describe('an Exercise never has both a Clip and a photo', () => {
 
     expect(() =>
       // @ts-expect-error An Exercise takes a Clip or a photo, not both.
-      createExercise(db, { name: named('Goblet squat'), clip, photoPath: 'media/photos/squat.jpg' }),
+      createExercise(db, {
+        name: named('Goblet squat'),
+        clip,
+        photoPath: 'media/photos/squat.jpg',
+      }),
     ).toThrow();
   });
 });

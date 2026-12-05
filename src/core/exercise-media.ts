@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 
 import type { Clip } from './clips';
 import type { Database } from './database';
-import type { ExerciseId } from './exercises';
+import type { ExerciseId, ExerciseName } from './exercises';
 import { exercises } from './schema';
 
 /** Why an Exercise refused a Clip or a photo: it already shows the other one. */
@@ -21,15 +21,25 @@ export function setExercisePhoto(
   db.update(exercises).set({ photoRelativePath: photoPath }).where(eq(exercises.id, id)).run();
 }
 
-/** Attaches a Clip to the Exercise, or changes it. Refuses a Clip while the Exercise has a photo. */
+/**
+ * Attaches a Clip to the Exercise, or changes it, and renames the Exercise when `name` is given.
+ * Both change in one write, and the notes are left alone. Refuses a Clip while the Exercise has a
+ * photo, and then changes nothing.
+ */
 export function setExerciseClip(
   db: Database,
   id: ExerciseId,
   clip: Clip,
+  name?: ExerciseName,
 ): 'exercise-has-photo' | undefined {
   if (shownBy(db, id)?.photoPath != null) return 'exercise-has-photo';
   db.update(exercises)
-    .set({ sourceVideoId: clip.sourceVideoId, clipStartMs: clip.startMs, clipEndMs: clip.endMs })
+    .set({
+      sourceVideoId: clip.sourceVideoId,
+      clipStartMs: clip.startMs,
+      clipEndMs: clip.endMs,
+      ...(name && { name }),
+    })
     .where(eq(exercises.id, id))
     .run();
 }
@@ -41,7 +51,10 @@ export function getExercisePhoto(db: Database, id: ExerciseId): string | undefin
 
 function shownBy(db: Database, id: ExerciseId) {
   return db
-    .select({ sourceVideoId: exercises.sourceVideoId, photoPath: exercises.photoRelativePath })
+    .select({
+      sourceVideoId: exercises.sourceVideoId,
+      photoPath: exercises.photoRelativePath,
+    })
     .from(exercises)
     .where(eq(exercises.id, id))
     .get();
