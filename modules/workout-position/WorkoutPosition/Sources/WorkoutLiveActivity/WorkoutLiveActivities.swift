@@ -1,5 +1,6 @@
 #if os(iOS)
 import ActivityKit
+import Foundation
 import WorkoutPosition
 
 public struct WorkoutActivityAttributes: ActivityAttributes {
