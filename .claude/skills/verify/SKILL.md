@@ -37,10 +37,26 @@ Report each item as passed or failed.
 - Nudge Start until it is 0.1 s before End. +0.1 s and +1 s on Start, and −0.1 s and −1 s on End, are dimmed and do nothing.
 - Mark a Clip that starts in the first second. −1 s on Start is dimmed. Nudge Start to 0:00.0. −0.1 s is dimmed too.
 - Mark a Clip that ends in the last second of the video. +1 s on End is dimmed. Nudge End to the video's end. +0.1 s is dimmed too, and the preview stops on the last frame.
-- The keyboard does not open on Mark end. Tap the name field. The keyboard opens and the field stays in view. Save. The Clip under Marked here shows the nudged times, and the Exercise plays the nudged range.
+- The keyboard does not open on Mark end. Tap the name field. The keyboard opens and the field stays in view. Save. The Clip under Clips in this video shows the nudged times, and the Exercise plays the nudged range.
 - Open that Exercise's Edit Clip. The same nudges and previews work there, and Set start here and Set end here still set the edge to where the video is. Save. The Exercise plays the new range.
 - In the Videos tab, tap a Clip under its video. Edit Clip shows its name in a field. Change the name and Save. The Videos tab, the Exercises tab and every Routine using it show the new name, and its notes are unchanged.
 - In Edit Clip, clear the name and Save. AirTime asks for a name and keeps the old one.
+
+**Clip timeline and list (`src/components/clip-timeline.tsx`, `src/app/videos/[id].tsx`).** The simulator cannot tap, so check on a physical iPhone with `npx expo run:ios --device`, a development build. Use a Source Video at least 30 seconds long with no Clips. Check each item in light and in dark mode:
+
+- Open Mark Clips. The video is paused at 0:00, the timeline under it has no segments, and there is no Clips in this video list.
+- Mark start, play a few seconds, then pause. A highlighted segment runs from the start to the playhead and grows as the video plays. Mark end. The segment stays while you nudge and name, and follows each nudge.
+- Save. The segment turns lighter, like every saved Clip, and the video carries on playing from the Clip's end. The playhead follows playback.
+- Mark two more Clips, the second one earlier in the video than the first. Clips in this video lists all three in start order, each with its name, times, Start and End.
+- Tap Start on a row. The video pauses on that Clip's start, and the playhead jumps there. Tap End. It pauses on the Clip's end.
+- Tap the timeline near its left edge, middle and right edge. The video and the playhead move to that point each time.
+- Drag along the timeline. The video follows your finger, and the page does not scroll while you drag.
+- Go back and open Mark Clips again. The video is paused at the end of the latest-ending Clip, which is not the last one you marked, and all three Clips show on the timeline and in the list.
+- Go back without marking a Clip. AirTime does not offer to add Exercises to a Routine. Open it again, mark one Clip, and leave. The offer lists only that Exercise.
+- Tap a Clip's name in the list. Edit Clip opens. Change its end and name, Save, and go back. The timeline and the list show the new end and name.
+- Open a video whose latest Clip ends at the video's end. Mark Clips opens paused on the last frame.
+
+Report each item as passed or failed.
 
 **Workout position package (`modules/workout-position/WorkoutPosition/`, `modules/workout-position/examples/`).** `npm run verify` is enough. A new rule needs a test in `WorkoutPosition/Tests/`. A change to the shared Workout state's shape also changes `src/core/shared-workout-state.ts` and the example files, and both test suites must pass.
 
