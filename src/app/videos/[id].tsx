@@ -1,10 +1,11 @@
 import { useLocalSearchParams, usePreventRemove, useTheme } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ClipNudges } from '@/components/clip-nudges';
 import { clipProblems } from '@/components/clip-problems';
+import { seek } from '@/components/play-range';
 import { RoutineOffer } from '@/components/routine-offer';
 import {
   type Clip,
@@ -61,6 +62,15 @@ function ClipMarker({ video }: { video: SourceVideo }) {
     if (exercises.length === 0) repeat();
     else setMarking({ step: 'offer', exercises, leave: repeat });
   });
+
+  // After a Clip is saved, carry on from its end so the next Clip can be marked. This runs after the
+  // nudge control unmounts, so its edge preview cannot pull the player back.
+  const lastEndMs = marked.at(-1)?.clip.endMs;
+  useEffect(() => {
+    if (lastEndMs === undefined) return;
+    seek(player, lastEndMs / 1000);
+    if (lastEndMs < video.lengthMs) player.play();
+  }, [lastEndMs, marked.length, player, video.lengthMs]);
 
   const playerTimeMs = () => Math.min(Math.round(player.currentTime * 1000), video.lengthMs);
 
