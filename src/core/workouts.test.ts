@@ -17,7 +17,6 @@ import {
   parseRoutineName,
   parseTarget,
   reconcileWorkout,
-  recentRoutineSchema,
   removeEntry,
   renameRoutine,
   type RoutineId,
@@ -26,9 +25,9 @@ import {
   startWorkout,
   startWorkoutFromLink,
   stopWorkout,
-  type WorkoutStateStore,
 } from './index';
 import { createTestDatabase } from './test-database';
+import { createTestWorkoutStateStore } from './test-workout-state-store';
 
 const startedAt = new Date('2026-12-03T07:30:00Z');
 const startedAtMs = Date.UTC(2026, 11, 3, 7, 30);
@@ -36,51 +35,6 @@ const minute = 60 * 1000;
 const hour = 60 * minute;
 const later = (ms: number) => new Date(startedAtMs + ms);
 const examples = join(__dirname, '../../modules/workout-position/examples');
-
-/**
- * Keeps the shared state as JSON, as the App Group file does, and parses it on every read.
- * `tapOnLockScreen` and `finishOnLockScreen` stand in for Next and Previous from the Live Activity.
- * `crashOnNextEnd` makes the next `end` throw, as if the app closed just before or just after the
- * state was cleared.
- */
-function memoryStore() {
-  let json: string | null = null;
-  let recentRoutineJson: string | null = null;
-  let crashOnEnd: 'before-clearing' | 'after-clearing' | null = null;
-  const store: WorkoutStateStore = {
-    read: () => (json === null ? null : sharedWorkoutStateSchema.parse(JSON.parse(json))),
-    start: (state) => {
-      json = JSON.stringify(state);
-    },
-    end: () => {
-      const crash = crashOnEnd;
-      crashOnEnd = null;
-      if (crash === 'before-clearing') throw new Error('The app closed');
-      json = null;
-      if (crash === 'after-clearing') throw new Error('The app closed');
-    },
-    readRecentRoutine: () =>
-      recentRoutineJson === null ? null : recentRoutineSchema.parse(JSON.parse(recentRoutineJson)),
-    saveRecentRoutine: (routine) => {
-      recentRoutineJson = JSON.stringify(routine);
-    },
-  };
-  function running() {
-    const state = store.read();
-    if (!state) throw new Error('No Workout is running');
-    return state;
-  }
-  function tapOnLockScreen(position: number, at: Date) {
-    json = JSON.stringify({ ...running(), position, lastTapAtMs: at.getTime() });
-  }
-  function finishOnLockScreen() {
-    json = JSON.stringify({ ...running(), position: running().entries.length - 1, finished: true });
-  }
-  function crashOnNextEnd(when: 'before-clearing' | 'after-clearing') {
-    crashOnEnd = when;
-  }
-  return { store, tapOnLockScreen, finishOnLockScreen, crashOnNextEnd };
-}
 
 function parsed<T>(parse: (text: string) => T | undefined, text: string): T {
   const value = parse(text);
@@ -109,7 +63,7 @@ function legDay() {
   const target = (value: number) => parsed(parseTarget, String(value));
   setTargets(db, first.id, { sets: target(3), reps: target(12), holdSeconds: null });
   setTargets(db, second.id, { sets: target(2), reps: null, holdSeconds: target(30) });
-  return { db, id, squat, plank, chinTuck, ...memoryStore() };
+  return { db, id, squat, plank, chinTuck, ...createTestWorkoutStateStore() };
 }
 
 describe('starting a Workout', () => {
