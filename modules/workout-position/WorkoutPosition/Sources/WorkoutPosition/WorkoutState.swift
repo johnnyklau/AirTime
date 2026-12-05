@@ -31,6 +31,12 @@ public struct WorkoutState: Codable, Equatable, Sendable {
         !finished && Self.milliseconds(since1970: now) - lastTapAtMs <= Self.untouchedLimitMs
     }
 
+    /// When this Workout stops running if nobody taps it. It is a second past the limit, so rounding
+    /// to milliseconds never lands on the limit itself.
+    public var stopsRunningAt: Date {
+        Date(timeIntervalSince1970: TimeInterval(lastTapAtMs + Self.untouchedLimitMs) / 1000 + 1)
+    }
+
     public mutating func next(at now: Date) {
         guard isRunning(at: now) else { return }
         if position == entries.count - 1 {

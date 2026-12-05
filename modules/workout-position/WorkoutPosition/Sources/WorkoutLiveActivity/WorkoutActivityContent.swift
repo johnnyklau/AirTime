@@ -1,3 +1,4 @@
+import Foundation
 import WorkoutPosition
 
 /// What a Workout's Live Activity shows: the current Exercise, its Targets, and the position.
@@ -12,10 +13,11 @@ public struct WorkoutActivityContent: Codable, Hashable, Sendable {
     public var isFirstEntry: Bool { entryNumber == 1 }
     public var isLastEntry: Bool { entryNumber == entryCount }
 
-    /// What the Live Activity of the Workout `workoutId` shows, or `nil` when that Workout is not
-    /// running or has finished, so its Live Activity ends.
-    public init?(_ state: WorkoutState?, workoutId: String) {
-        guard let state, state.workoutId == workoutId, !state.finished else { return nil }
+    /// What the Live Activity of the Workout `workoutId` shows at `now`, or `nil` when that Workout
+    /// is not running, has finished, or has had no tap for more than 3 hours, so its Live Activity
+    /// ends.
+    public init?(_ state: WorkoutState?, workoutId: String, at now: Date) {
+        guard let state, state.workoutId == workoutId, state.isRunning(at: now) else { return nil }
         let entry = state.entries[state.position]
         exerciseName = entry.exerciseName
         targets = entry.targets.summary
