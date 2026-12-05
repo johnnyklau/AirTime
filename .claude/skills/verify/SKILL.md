@@ -14,7 +14,7 @@ description: Check that a change to AirTime works before you call it done. Use a
 
 **Schema (`src/core/schema.ts`).** Run `npm run db:generate`, and commit the new file in `src/core/migrations/` with the schema change. Never edit a migration that is already committed.
 
-**Screens (`src/app/`, `src/components/`).** Run the app on the iOS simulator with `npx expo run:ios`. Go to the screen you changed. Take a screenshot with `xcrun simctl io booted screenshot <file>.png`, look at it, and report what it shows.
+**Screens (`src/app/`, `src/components/`).** Run the app on the iOS simulator with `npx expo run:ios`. Go to the screen you changed. Take a screenshot with `xcrun simctl io booted screenshot <file>.png`, look at it, and report what it shows. A Release build hides errors that React Native and Expo Router throw only in development, so a screen seen only in a Release build is not checked. Say so in your report.
 
 **Workout position package (`modules/workout-position/WorkoutPosition/`, `modules/workout-position/examples/`).** `npm run verify` is enough. A new rule needs a test in `WorkoutPosition/Tests/`. A change to the shared Workout state's shape also changes `src/core/shared-workout-state.ts` and the example files, and both test suites must pass.
 

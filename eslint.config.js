@@ -24,6 +24,20 @@ module.exports = defineConfig([
     ignores: ['dist/*', 'ios/*', 'android/*', '.expo/*', 'src/core/migrations/*'],
   },
   {
+    files: ['src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "JSXElement[openingElement.name.name='Link']:has(JSXAttribute[name.name='asChild']) > JSXElement > JSXOpeningElement > JSXAttribute[name.name='style'] > JSXExpressionContainer > ArrayExpression",
+          message:
+            'expo-router throws in development when a Link asChild child gets a style array. Wrap it in StyleSheet.flatten().',
+        },
+      ],
+    },
+  },
+  {
     files: ['src/app/**'],
     rules: {
       'no-restricted-imports': [

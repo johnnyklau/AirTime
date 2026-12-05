@@ -155,7 +155,7 @@ function VideoCard({ video, onDelete }: { video: ListedVideo; onDelete: () => vo
           href={{ pathname: '/videos/clips/[id]', params: { id: exercise.id } }}
           asChild
         >
-          <Pressable style={[styles.exercise, { borderColor: colors.border }]}>
+          <Pressable style={StyleSheet.flatten([styles.exercise, { borderColor: colors.border }])}>
             <Text style={[styles.exerciseName, text]} numberOfLines={1}>
               {exercise.name}
             </Text>

@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 
 // A link from the widget can open a screen deep in this stack. The Routines list stays underneath.
-export const unstable_settings = { initialRouteName: 'index' };
+export const unstable_settings = { anchor: 'index' };
 
 export default function RoutinesLayout() {
   return (
