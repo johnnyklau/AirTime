@@ -546,3 +546,51 @@ describe('ending a Workout untouched for more than 3 hours', () => {
     expect(listHistory(db)).toMatchObject([{ workoutId: 'w1', outcome: 'stopped_early' }]);
   });
 });
+
+describe('a shared file that cannot be read', () => {
+  it('counts a damaged Workout state as no Workout running, and removes it', () => {
+    const { db, store, damageWorkoutState } = legDay();
+    damageWorkoutState();
+
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
+
+    expect(store.read()).toBeNull();
+    expect(listHistory(db)).toEqual([]);
+  });
+
+  it('starts a new Workout in place of a damaged one', () => {
+    const { db, id, store, damageWorkoutState } = legDay();
+    damageWorkoutState();
+
+    const started = startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    expect(started).toMatchObject({ workoutId: 'w1', position: 0 });
+    expect(reconcileWorkout(db, store, startedAt)).toEqual(started);
+  });
+
+  it('shows no Workout without the App Group, and does not throw', () => {
+    const { db, store, loseAppGroup } = legDay();
+    loseAppGroup();
+
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
+  });
+
+  it('counts a damaged most recent Routine as none, and clears it', () => {
+    const { db, id, store, damageRecentRoutine } = legDay();
+    damageRecentRoutine();
+
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
+
+    expect(store.readRecentRoutine()).toBeNull();
+  });
+
+  it('renames and deletes a Routine without the App Group', () => {
+    const { db, id, store, loseAppGroup } = legDay();
+    loseAppGroup();
+
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
+    expect(getRoutine(db, id)?.name).toBe('Lower body');
+    deleteRoutine(db, store, id);
+    expect(getRoutine(db, id)).toBeUndefined();
+  });
+});
