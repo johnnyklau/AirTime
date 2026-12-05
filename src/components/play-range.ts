@@ -1,6 +1,6 @@
-import { useEventListener } from "expo";
-import type { VideoPlayer } from "expo-video";
-import { useEffect, useRef } from "react";
+import { useEventListener } from 'expo';
+import type { VideoPlayer } from 'expo-video';
+import { useEffect, useRef } from 'react';
 
 // Playback overshoots the end by at most one time update; anything further is a seek.
 const jumpToleranceSeconds = 0.5;
@@ -24,11 +24,18 @@ export function usePlayRange(
   // Until the player reports a time inside the range, any time outside it means "go to the start".
   const reachedRange = useRef(false);
   const released = useRef(false);
+  // A range needs frequent time updates to stop on time. The interval the player had before the
+  // range started is put back when the range ends or the user seeks away from it.
+  const intervalBefore = useRef<number>(undefined);
 
   useEffect(() => {
-    if (startSeconds === undefined) return;
+    if (startSeconds === undefined) {
+      restoreInterval(player, intervalBefore);
+      return;
+    }
     reachedRange.current = false;
     released.current = false;
+    intervalBefore.current ??= player.timeUpdateEventInterval;
     playFrom(player, startSeconds);
   }, [player, startSeconds, endSeconds]);
 
@@ -37,27 +44,20 @@ export function usePlayRange(
     else playFrom(player, start);
   }
 
-  useEventListener(player, "timeUpdate", ({ currentTime }) => {
-    if (
-      startSeconds === undefined ||
-      endSeconds === undefined ||
-      released.current
-    )
-      return;
+  useEventListener(player, 'timeUpdate', ({ currentTime }) => {
+    if (startSeconds === undefined || endSeconds === undefined || released.current) return;
     const jumpedAway =
-      currentTime < startSeconds ||
-      currentTime > endSeconds + jumpToleranceSeconds;
+      currentTime < startSeconds || currentTime > endSeconds + jumpToleranceSeconds;
     if (onEnd && reachedRange.current && jumpedAway) {
       released.current = true;
+      restoreInterval(player, intervalBefore);
       return;
     }
-    if (currentTime >= startSeconds && currentTime < endSeconds)
-      reachedRange.current = true;
-    else if (currentTime < startSeconds || !reachedRange.current)
-      seek(player, startSeconds);
+    if (currentTime >= startSeconds && currentTime < endSeconds) reachedRange.current = true;
+    else if (currentTime < startSeconds || !reachedRange.current) seek(player, startSeconds);
     else finish(startSeconds);
   });
-  useEventListener(player, "playToEnd", () => {
+  useEventListener(player, 'playToEnd', () => {
     if (startSeconds !== undefined && !released.current) finish(startSeconds);
   });
 }
@@ -65,6 +65,12 @@ export function usePlayRange(
 // The player is a native object that outlives renders, so it is changed through these helpers.
 export function seek(player: VideoPlayer, seconds: number) {
   player.currentTime = seconds;
+}
+
+function restoreInterval(player: VideoPlayer, saved: { current: number | undefined }) {
+  if (saved.current === undefined) return;
+  player.timeUpdateEventInterval = saved.current;
+  saved.current = undefined;
 }
 
 function playFrom(player: VideoPlayer, seconds: number) {
