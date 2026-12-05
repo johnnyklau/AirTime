@@ -75,6 +75,60 @@ func canonicalJSON(_ data: Data) throws -> String {
     }
 }
 
+/// `examples/untouched/three-hours.json`, which `src/core/workouts.test.ts` also reads, so both
+/// sides stop a Workout at the same moment.
+struct UntouchedLimit: Decodable {
+    let workout: String
+    let lastRunningAtMs: Int64
+    let firstNotRunningAtMs: Int64
+
+    static func example() throws -> UntouchedLimit {
+        try JSONDecoder().decode(
+            UntouchedLimit.self,
+            from: Data(contentsOf: examples.appendingPathComponent("untouched/three-hours.json")))
+    }
+}
+
+func date(ms: Int64) -> Date {
+    Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
+}
+
+@Suite struct UntouchedForMoreThanThreeHours {
+    @Test func nextAndPreviousStillMoveAtExactlyThreeHours() throws {
+        let limit = try UntouchedLimit.example()
+        var state = try example(limit.workout)
+        state.next(at: date(ms: limit.lastRunningAtMs))
+        #expect(state.position == 2)
+        state.previous(at: date(ms: limit.lastRunningAtMs))
+        #expect(state.position == 1)
+        #expect(state.lastTapAtMs == limit.lastRunningAtMs)
+    }
+
+    @Test func nextDoesNothing() throws {
+        let limit = try UntouchedLimit.example()
+        let untouched = try example(limit.workout)
+        var state = untouched
+        state.next(at: date(ms: limit.firstNotRunningAtMs))
+        #expect(state == untouched)
+    }
+
+    @Test func previousDoesNothing() throws {
+        let limit = try UntouchedLimit.example()
+        let untouched = try example(limit.workout)
+        var state = untouched
+        state.previous(at: date(ms: limit.firstNotRunningAtMs))
+        #expect(state == untouched)
+    }
+
+    @Test func theStoreKeepsTheWorkoutForTheAppToEnd() throws {
+        let limit = try UntouchedLimit.example()
+        let store = try Store().storeHolding(limit.workout)
+        try store.next(at: date(ms: limit.firstNotRunningAtMs))
+        try store.previous(at: date(ms: limit.firstNotRunningAtMs))
+        #expect(try store.read() == (try example(limit.workout)))
+    }
+}
+
 @Suite struct SharedStateFormat {
     @Test func everyValidExampleDecodesAndEncodesBackToTheSameJSON() throws {
         let valid = try exampleNames().filter { !$0.hasPrefix("invalid-") }

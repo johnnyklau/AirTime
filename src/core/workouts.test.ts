@@ -1,4 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
   addEntry,
@@ -33,6 +35,7 @@ const startedAtMs = Date.UTC(2026, 11, 3, 7, 30);
 const minute = 60 * 1000;
 const hour = 60 * minute;
 const later = (ms: number) => new Date(startedAtMs + ms);
+const examples = join(__dirname, '../../modules/workout-position/examples');
 
 /**
  * Keeps the shared state as JSON, as the App Group file does, and parses it on every read.
@@ -501,6 +504,21 @@ describe('ending a Workout untouched for more than 3 hours', () => {
         entriesTotal: 3,
         outcome: 'stopped_early',
       },
+    ]);
+  });
+
+  it('stops at the same moment as Next and Previous in the Swift package', () => {
+    const { db, store } = legDay();
+    const limit = JSON.parse(readFileSync(join(examples, 'untouched/three-hours.json'), 'utf8'));
+    const untouched = sharedWorkoutStateSchema.parse(
+      JSON.parse(readFileSync(join(examples, limit.workout), 'utf8')),
+    );
+    store.start(untouched);
+
+    expect(reconcileWorkout(db, store, new Date(limit.lastRunningAtMs))).toEqual(untouched);
+    expect(reconcileWorkout(db, store, new Date(limit.firstNotRunningAtMs))).toBeNull();
+    expect(listHistory(db)).toMatchObject([
+      { workoutId: untouched.workoutId, outcome: 'stopped_early' },
     ]);
   });
 
