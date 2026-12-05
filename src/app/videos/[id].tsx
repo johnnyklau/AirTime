@@ -1,10 +1,17 @@
-import { useLocalSearchParams, usePreventRemove, useTheme } from 'expo-router';
+import {
+  Link,
+  useFocusEffect,
+  useLocalSearchParams,
+  usePreventRemove,
+  useTheme,
+} from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ClipNudges } from '@/components/clip-nudges';
 import { clipProblems } from '@/components/clip-problems';
+import { ClipTimeline } from '@/components/clip-timeline';
 import { seek } from '@/components/play-range';
 import { RoutineOffer } from '@/components/routine-offer';
 import {
@@ -15,9 +22,11 @@ import {
   formatClipTime,
   getExercise,
   getSourceVideo,
+  listVideoClips,
   parseClip,
   parseExerciseName,
   parseSourceVideoId,
+  resumePointMs,
   type SourceVideo,
   useDatabase,
 } from '@/core';
@@ -47,12 +56,21 @@ export default function MarkClipsScreen() {
 function ClipMarker({ video }: { video: SourceVideo }) {
   const db = useDatabase();
   const { colors } = useTheme();
+  // Every Clip of the video, earlier visits included. `marked` holds only this visit's, in the order saved.
+  const [clips, setClips] = useState(() => listVideoClips(db, video.id));
   const player = useVideoPlayer(mediaUri(video.relativePath), (created) => {
     created.muted = true;
+    created.timeUpdateEventInterval = 0.25;
+    // Open paused where marking stopped last time.
+    created.currentTime = resumePointMs(clips) / 1000;
   });
   const [marking, setMarking] = useState<Marking>({ step: 'start' });
   const [nameText, setNameText] = useState('');
   const [marked, setMarked] = useState<{ exercise: Exercise; clip: Clip }[]>([]);
+  const [scrubbing, setScrubbing] = useState(false);
+
+  // Edit Clip may have renamed or moved a Clip.
+  useFocusEffect(useCallback(() => setClips(listVideoClips(db, video.id)), [db, video.id]));
 
   // Leaving after marking Clips offers to add their Exercises to a Routine first.
   // Leaving again while the offer shows skips it.
@@ -88,7 +106,13 @@ function ClipMarker({ video }: { video: SourceVideo }) {
   function save(clip: Clip, name = defaultClipName(clip)) {
     const exercise = createExercise(db, { name, clip });
     setMarked((list) => [...list, { exercise, clip }]);
+    setClips(listVideoClips(db, video.id));
     setMarking({ step: 'start' });
+  }
+
+  function goTo(ms: number) {
+    player.pause();
+    seek(player, ms / 1000);
   }
 
   if (marking.step === 'offer') {
@@ -103,8 +127,22 @@ function ClipMarker({ video }: { video: SourceVideo }) {
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
+      scrollEnabled={!scrubbing}
     >
       <VideoView player={player} style={styles.video} contentFit="contain" nativeControls />
+      <ClipTimeline
+        player={player}
+        lengthMs={video.lengthMs}
+        clips={clips}
+        marking={
+          marking.step === 'end'
+            ? { startMs: marking.startMs }
+            : marking.step === 'name'
+              ? marking.clip
+              : undefined
+        }
+        onScrubbingChange={setScrubbing}
+      />
       {marking.step === 'start' && (
         <>
           <Text style={[styles.hint, text]}>
@@ -155,13 +193,26 @@ function ClipMarker({ video }: { video: SourceVideo }) {
           </View>
         </>
       )}
-      {marked.length > 0 && (
-        <View style={styles.marked}>
-          <Text style={[styles.label, text]}>Marked here</Text>
-          {marked.map(({ exercise, clip }) => (
-            <Text key={exercise.id} style={[styles.markedRow, text]} numberOfLines={1}>
-              {exercise.name} · {formatClipTime(clip.startMs)}–{formatClipTime(clip.endMs)}
-            </Text>
+      {clips.length > 0 && (
+        <View style={styles.clips}>
+          <Text style={[styles.label, text]}>Clips in this video</Text>
+          {clips.map((clip) => (
+            <View key={clip.id} style={[styles.clipRow, { borderColor: colors.border }]}>
+              <View style={styles.clipText}>
+                <Link
+                  href={{ pathname: '/videos/clips/[id]', params: { id: clip.id } }}
+                  style={[styles.clipName, text]}
+                  numberOfLines={1}
+                >
+                  {clip.name}
+                </Link>
+                <Text style={[styles.clipTimes, text]}>
+                  {formatClipTime(clip.startMs)}–{formatClipTime(clip.endMs)}
+                </Text>
+              </View>
+              <JumpButton title="Start" clipName={clip.name} onPress={() => goTo(clip.startMs)} />
+              <JumpButton title="End" clipName={clip.name} onPress={() => goTo(clip.endMs)} />
+            </View>
           ))}
         </View>
       )}
@@ -189,6 +240,29 @@ function Button({
   );
 }
 
+/** Moves the video to one edge of a listed Clip. */
+function JumpButton({
+  title,
+  clipName,
+  onPress,
+}: {
+  title: 'Start' | 'End';
+  clipName: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Go to the ${title.toLowerCase()} of ${clipName}`}
+      style={[styles.jump, { borderColor: colors.primary }]}
+      onPress={onPress}
+    >
+      <Text style={[styles.jumpText, { color: colors.primary }]}>{title}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 12 },
   video: { width: '100%', height: 380, backgroundColor: 'black', borderRadius: 12 },
@@ -197,7 +271,24 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
   button: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 24, alignItems: 'center' },
   buttonText: { fontSize: 17, fontWeight: '600' },
-  marked: { marginTop: 12, gap: 6 },
-  label: { fontSize: 13, opacity: 0.6, textTransform: 'uppercase' },
-  markedRow: { fontSize: 17 },
+  clips: { marginTop: 12 },
+  label: { fontSize: 13, opacity: 0.6, textTransform: 'uppercase', marginBottom: 6 },
+  clipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  clipText: { flex: 1, gap: 2 },
+  clipName: { fontSize: 17 },
+  clipTimes: { fontSize: 15, opacity: 0.6, fontVariant: ['tabular-nums'] },
+  jump: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  jumpText: { fontSize: 15, fontWeight: '600' },
 });
