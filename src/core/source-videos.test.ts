@@ -15,10 +15,12 @@ import {
   getRoutine,
   getSourceVideo,
   listSourceVideos,
+  listVideoClips,
   NotEnoughSpaceError,
   parseClip,
   parseExerciseName,
   parseRoutineName,
+  resumePointMs,
   type SourceVideo,
 } from './index';
 import { createTestDatabase } from './test-database';
@@ -79,6 +81,49 @@ describe('listing Source Videos', () => {
     video(db, 'media/videos/new.mov');
 
     expect(listSourceVideos(db)).toEqual([expect.objectContaining({ exercises: [] })]);
+  });
+});
+
+describe("listing one Source Video's Clips", () => {
+  it('lists only its Clips, in start order with ties by end, whatever order they were marked', () => {
+    const db = createTestDatabase();
+    const reel = video(db, 'media/videos/reel.mov', 60_000);
+    const other = video(db, 'media/videos/other.mov');
+    const lunge = exercise(db, 'Lunge', { clip: clipIn(reel, 20_000, 28_000) });
+    const longSquat = exercise(db, 'Squat hold', { clip: clipIn(reel, 4_000, 30_000) });
+    exercise(db, 'Plank', { clip: clipIn(other, 0, 10_000) });
+    const squat = exercise(db, 'Squat', { clip: clipIn(reel, 4_000, 9_000) });
+    exercise(db, 'Chin tuck');
+
+    expect(listVideoClips(db, reel.id)).toEqual([
+      { id: squat.id, name: 'Squat', startMs: 4_000, endMs: 9_000 },
+      { id: longSquat.id, name: 'Squat hold', startMs: 4_000, endMs: 30_000 },
+      { id: lunge.id, name: 'Lunge', startMs: 20_000, endMs: 28_000 },
+    ]);
+  });
+
+  it('lists nothing for a Source Video with no Clips', () => {
+    const db = createTestDatabase();
+    const reel = video(db, 'media/videos/reel.mov');
+    exercise(db, 'Plank', { clip: clipIn(video(db, 'media/videos/other.mov'), 0, 10_000) });
+
+    expect(listVideoClips(db, reel.id)).toEqual([]);
+  });
+});
+
+describe('where Mark Clips resumes', () => {
+  it('resumes at the latest end among the Clips, which need not be the last to start', () => {
+    expect(
+      resumePointMs([
+        { startMs: 2_000, endMs: 30_000 },
+        { startMs: 10_000, endMs: 18_000 },
+        { startMs: 26_000, endMs: 29_000 },
+      ]),
+    ).toBe(30_000);
+  });
+
+  it('resumes at 0:00 with no Clips', () => {
+    expect(resumePointMs([])).toBe(0);
   });
 });
 

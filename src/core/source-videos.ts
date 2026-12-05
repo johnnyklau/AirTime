@@ -1,4 +1,4 @@
-import { asc, desc, eq, isNotNull } from 'drizzle-orm';
+import { asc, desc, eq, isNotNull, type SQL } from 'drizzle-orm';
 
 import type { Database } from './database';
 import type { ExerciseId } from './exercises';
@@ -92,7 +92,33 @@ export function listSourceVideos(db: Database): (SourceVideo & { exercises: Clip
     .all()
     .map((video) => ({ ...video, exercises: [] as ClipExercise[] }));
   const byId = new Map(videos.map((video) => [video.id, video]));
-  const clips = db
+  for (const { sourceVideoId, ...exercise } of selectClipExercises(
+    db,
+    isNotNull(exercises.sourceVideoId),
+  )) {
+    byId.get(sourceVideoId)?.exercises.push(exercise);
+  }
+  return videos;
+}
+
+/** The Exercises from one Source Video's Clips, in the order they play. */
+export function listVideoClips(db: Database, id: SourceVideoId): ClipExercise[] {
+  return selectClipExercises(db, eq(exercises.sourceVideoId, id)).map(
+    ({ sourceVideoId: _, ...exercise }) => exercise,
+  );
+}
+
+/** Where marking more Clips carries on: the latest end among `clips`, or 0:00 with none. */
+export function resumePointMs(clips: readonly { startMs: number; endMs: number }[]): number {
+  return Math.max(0, ...clips.map((clip) => clip.endMs));
+}
+
+/** Exercises with a Clip, by start then end. */
+function selectClipExercises(
+  db: Database,
+  where: SQL,
+): (ClipExercise & { sourceVideoId: SourceVideoId })[] {
+  return db
     .select({
       sourceVideoId: exercises.sourceVideoId,
       id: exercises.id,
@@ -101,14 +127,14 @@ export function listSourceVideos(db: Database): (SourceVideo & { exercises: Clip
       endMs: exercises.clipEndMs,
     })
     .from(exercises)
-    .where(isNotNull(exercises.sourceVideoId))
+    .where(where)
     .orderBy(asc(exercises.clipStartMs), asc(exercises.clipEndMs), asc(exercises.id))
-    .all();
-  for (const { sourceVideoId, startMs, endMs, ...exercise } of clips) {
-    if (sourceVideoId === null || startMs === null || endMs === null) continue;
-    byId.get(sourceVideoId)?.exercises.push({ ...exercise, startMs, endMs });
-  }
-  return videos;
+    .all()
+    .flatMap(({ sourceVideoId, startMs, endMs, ...exercise }) =>
+      sourceVideoId === null || startMs === null || endMs === null
+        ? []
+        : [{ ...exercise, sourceVideoId, startMs, endMs }],
+    );
 }
 
 /**
