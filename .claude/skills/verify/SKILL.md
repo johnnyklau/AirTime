@@ -38,7 +38,9 @@ Report each item as passed or failed.
 - Mark a Clip that starts in the first second. −1 s on Start is dimmed. Nudge Start to 0:00.0. −0.1 s is dimmed too.
 - Mark a Clip that ends in the last second of the video. +1 s on End is dimmed. Nudge End to the video's end. +0.1 s is dimmed too, and the preview stops on the last frame.
 - The keyboard does not open on Mark end. Tap the name field. The keyboard opens and the field stays in view. Save. The Clip under Marked here shows the nudged times, and the Exercise plays the nudged range.
-- Open that Exercise's Change Clip. The same nudges and previews work there, and Set start here and Set end here still set the edge to where the video is. Save. The Exercise plays the new range.
+- Open that Exercise's Edit Clip. The same nudges and previews work there, and Set start here and Set end here still set the edge to where the video is. Save. The Exercise plays the new range.
+- In the Videos tab, tap a Clip under its video. Edit Clip shows its name in a field. Change the name and Save. The Videos tab, the Exercises tab and every Routine using it show the new name, and its notes are unchanged.
+- In Edit Clip, clear the name and Save. AirTime asks for a name and keeps the old one.
 
 **Workout position package (`modules/workout-position/WorkoutPosition/`, `modules/workout-position/examples/`).** `npm run verify` is enough. A new rule needs a test in `WorkoutPosition/Tests/`. A change to the shared Workout state's shape also changes `src/core/shared-workout-state.ts` and the example files, and both test suites must pass.
 
