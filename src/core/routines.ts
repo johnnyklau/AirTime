@@ -2,6 +2,7 @@ import { asc, count, eq, sql } from 'drizzle-orm';
 
 import type { Database } from './database';
 import type { ExerciseId } from './exercises';
+import { recentRoutine } from './recent-routine';
 import { entries, exercises, routines } from './schema';
 import type { WorkoutStateStore } from './workouts';
 
@@ -87,7 +88,7 @@ export function renameRoutine(
   name: RoutineName,
 ): void {
   db.update(routines).set({ name }).where(eq(routines.id, id)).run();
-  if (store.readRecentRoutine()?.routineId === id) {
+  if (recentRoutine(store)?.routineId === id) {
     store.saveRecentRoutine({ routineId: id, routineName: name });
   }
 }
@@ -98,7 +99,7 @@ export function renameRoutine(
  */
 export function deleteRoutine(db: Database, store: WorkoutStateStore, id: RoutineId): void {
   db.delete(routines).where(eq(routines.id, id)).run();
-  if (store.readRecentRoutine()?.routineId === id) store.clearRecentRoutine();
+  if (recentRoutine(store)?.routineId === id) store.clearRecentRoutine();
 }
 
 /** Every Routine with its number of Entries, sorted by name. */
