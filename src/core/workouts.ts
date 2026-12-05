@@ -16,6 +16,7 @@ export type WorkoutStateStore = {
   /** Kept apart from the running Workout, so `end` leaves it for the widget's Start button. */
   readRecentRoutine(): RecentRoutine | null;
   saveRecentRoutine(routine: RecentRoutine): void;
+  clearRecentRoutine(): void;
 };
 
 export type StartWorkoutRefusal =

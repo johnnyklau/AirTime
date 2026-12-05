@@ -58,4 +58,12 @@ func recentRoutineExampleNames() throws -> [String] {
         try store.save(rehab)
         #expect(try store.read() == rehab)
     }
+
+    @Test func readsNothingOnceCleared() throws {
+        let store = try emptyStore()
+        try store.save(try recentRoutineExample("leg-day.json"))
+        try store.clear()
+        #expect(try store.read() == nil)
+        try store.clear()
+    }
 }

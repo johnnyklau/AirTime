@@ -3,6 +3,7 @@ import { asc, count, eq, sql } from 'drizzle-orm';
 import type { Database } from './database';
 import type { ExerciseId } from './exercises';
 import { entries, exercises, routines } from './schema';
+import type { WorkoutStateStore } from './workouts';
 
 export type RoutineId = number & { readonly __brand: 'RoutineId' };
 export type EntryId = number & { readonly __brand: 'EntryId' };
@@ -78,13 +79,26 @@ export function createRoutine(
   });
 }
 
-export function renameRoutine(db: Database, id: RoutineId, name: RoutineName): void {
+/** Renames the Routine, and the most recent Routine that the widget shows when it is this one. */
+export function renameRoutine(
+  db: Database,
+  store: WorkoutStateStore,
+  id: RoutineId,
+  name: RoutineName,
+): void {
   db.update(routines).set({ name }).where(eq(routines.id, id)).run();
+  if (store.readRecentRoutine()?.routineId === id) {
+    store.saveRecentRoutine({ routineId: id, routineName: name });
+  }
 }
 
-/** Deletes the Routine and its Entries. The Exercises stay in the library. */
-export function deleteRoutine(db: Database, id: RoutineId): void {
+/**
+ * Deletes the Routine and its Entries. The Exercises stay in the library. When it is the most
+ * recent Routine, the widget no longer offers to start it.
+ */
+export function deleteRoutine(db: Database, store: WorkoutStateStore, id: RoutineId): void {
   db.delete(routines).where(eq(routines.id, id)).run();
+  if (store.readRecentRoutine()?.routineId === id) store.clearRecentRoutine();
 }
 
 /** Every Routine with its number of Entries, sorted by name. */

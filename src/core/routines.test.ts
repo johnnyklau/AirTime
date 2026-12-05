@@ -28,6 +28,7 @@ import {
   setTargets,
 } from './index';
 import { createTestDatabase } from './test-database';
+import { createTestWorkoutStateStore } from './test-workout-state-store';
 
 function exercise(db: Database, text: string): ExerciseId {
   const name = parseExerciseName(text);
@@ -63,7 +64,7 @@ function routineWith(...names: string[]) {
   const db = createTestDatabase();
   const id = routine(db, 'Legs');
   const entryIds = names.map((name) => addEntry(db, id, exercise(db, name)));
-  return { db, id, entryIds };
+  return { db, id, entryIds, store: createTestWorkoutStateStore().store };
 }
 
 describe('creating, renaming and deleting a Routine', () => {
@@ -82,19 +83,19 @@ describe('creating, renaming and deleting a Routine', () => {
   });
 
   it('renames a Routine and keeps its Entries', () => {
-    const { db, id } = routineWith('Squat');
+    const { db, id, store } = routineWith('Squat');
 
-    renameRoutine(db, id, routineName('Lower body'));
+    renameRoutine(db, store, id, routineName('Lower body'));
 
     expect(getRoutine(db, id)?.name).toBe('Lower body');
     expect(entryNames(db, id)).toEqual(['Squat']);
   });
 
   it('deletes a Routine with its Entries and keeps its Exercises in the library', () => {
-    const { db, id } = routineWith('Squat', 'Lunge');
+    const { db, id, store } = routineWith('Squat', 'Lunge');
     const rehab = routine(db, 'Rehab');
 
-    deleteRoutine(db, id);
+    deleteRoutine(db, store, id);
 
     expect(getRoutine(db, id)).toBeUndefined();
     expect(listRoutines(db)).toEqual([{ id: rehab, name: 'Rehab', entryCount: 0 }]);

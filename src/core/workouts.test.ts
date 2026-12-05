@@ -92,7 +92,7 @@ describe('starting a Workout', () => {
     const started = startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
     const [first, second, third] = getRoutine(db, id)?.entries ?? [];
 
-    renameRoutine(db, id, parsed(parseRoutineName, 'Lower body'));
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
     moveEntry(db, third.id, 0);
     removeEntry(db, second.id);
     setTargets(db, first.id, { sets: null, reps: null, holdSeconds: null });
@@ -287,7 +287,7 @@ describe("the widget's Start link", () => {
   it('refuses a Routine that has no Entries or no longer exists', () => {
     const { db, id, store } = legDay();
     const empty = routineWith(db, 'Empty', []);
-    deleteRoutine(db, id);
+    deleteRoutine(db, store, id);
 
     expect(startWorkoutFromLink(db, store, empty, { workoutId: 'w1', now: startedAt })).toBe(
       'routine-has-no-entries',
@@ -389,13 +389,13 @@ describe('History', () => {
   it('keeps the Routine name from the day of the Workout after a rename and a delete', () => {
     const { db, id, store, finishOnLockScreen } = legDay();
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
-    renameRoutine(db, id, parsed(parseRoutineName, 'Lower body'));
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
     finishOnLockScreen();
     reconcileWorkout(db, store, later(20 * minute));
     const saved = listHistory(db);
 
-    renameRoutine(db, id, parsed(parseRoutineName, 'Legs and core'));
-    deleteRoutine(db, id);
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Legs and core'));
+    deleteRoutine(db, store, id);
 
     expect(saved).toMatchObject([{ routineName: 'Leg day' }]);
     expect(listHistory(db)).toEqual(saved);

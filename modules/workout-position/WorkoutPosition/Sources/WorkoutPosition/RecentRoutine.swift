@@ -40,6 +40,12 @@ public struct RecentRoutineStore: Sendable {
     public func save(_ routine: RecentRoutine) throws {
         try JSONEncoder().encode(routine).write(to: fileURL, options: sharedFileWritingOptions)
     }
+
+    /// Deletes the record, as when its Routine is deleted. Clearing when there is none does nothing.
+    public func clear() throws {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        try FileManager.default.removeItem(at: fileURL)
+    }
 }
 
 #if canImport(Darwin)

@@ -29,6 +29,9 @@ export function createTestWorkoutStateStore() {
     saveRecentRoutine: (routine) => {
       recentRoutineJson = JSON.stringify(routine);
     },
+    clearRecentRoutine: () => {
+      recentRoutineJson = null;
+    },
   };
   function running() {
     const state = store.read();
