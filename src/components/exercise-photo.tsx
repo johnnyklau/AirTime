@@ -3,7 +3,8 @@ import { useTheme } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { mediaUri, NotEnoughSpaceError, storePickedPhoto } from '@/media/media-files';
+import { NotEnoughSpaceError } from '@/core';
+import { mediaUri, storePickedPhoto } from '@/media/media-files';
 
 type Props = {
   /** Relative to the app's document folder, or `null` for no photo. */

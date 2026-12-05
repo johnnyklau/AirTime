@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { type Database, findUnreferencedMedia } from '@/core';
+import { type Database, findUnreferencedMedia, NotEnoughSpaceError } from '@/core';
 
 /** Every media file lives under this folder of the app's document folder, which iCloud backup includes. */
 const mediaFolder = 'media';
@@ -10,15 +10,6 @@ const storedKinds = {
   video: { folder: `${mediaFolder}/videos`, fallbackExtension: '.mov' },
   photo: { folder: `${mediaFolder}/photos`, fallbackExtension: '.jpg' },
 };
-
-export class NotEnoughSpaceError extends Error {
-  constructor(
-    readonly neededBytes: number,
-    readonly freeBytes: number,
-  ) {
-    super(`Needs ${neededBytes} bytes, and ${freeBytes} bytes are free.`);
-  }
-}
 
 export function mediaUri(relativePath: string): string {
   return new File(Paths.document, relativePath).uri;

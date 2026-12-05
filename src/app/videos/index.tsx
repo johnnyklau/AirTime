@@ -21,10 +21,11 @@ import {
   deleteSourceVideo,
   formatClipTime,
   listSourceVideos,
+  NotEnoughSpaceError,
   type SourceVideo,
   useDatabase,
 } from '@/core';
-import { mediaUri, NotEnoughSpaceError, storePickedVideo } from '@/media/media-files';
+import { mediaUri, storePickedVideo } from '@/media/media-files';
 
 type ListedVideo = SourceVideo & { exercises: ClipExercise[] };
 
