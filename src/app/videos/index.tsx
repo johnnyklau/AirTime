@@ -16,12 +16,12 @@ import {
 } from 'react-native';
 
 import {
-  addSourceVideo,
+  type AddedSourceVideos,
+  addSourceVideos,
   type ClipExercise,
   deleteSourceVideo,
   formatClipTime,
   listSourceVideos,
-  NotEnoughSpaceError,
   type SourceVideo,
   useDatabase,
 } from '@/core';
@@ -42,36 +42,33 @@ export default function VideosScreen() {
     }, [db]),
   );
 
-  async function addVideo() {
+  async function addVideos() {
     setAdding(true);
     try {
       const result = await launchImageLibraryAsync({
         mediaTypes: ['videos'],
+        allowsMultipleSelection: true,
+        selectionLimit: 0,
+        orderedSelection: true,
         preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Current,
       });
       if (result.canceled) return;
-      const [picked] = result.assets;
-      if (!picked.duration) {
-        Alert.alert('AirTime could not read this video', 'Pick another video and try again.');
+      const picked = result.assets.map((asset) => ({ uri: asset.uri, lengthMs: asset.duration }));
+      const outcome = await addSourceVideos(db, picked, storePickedVideo);
+      if (picked.length === 1 && outcome.added.length === 1) {
+        router.push({ pathname: '/videos/[id]', params: { id: outcome.added[0].id } });
         return;
       }
-      const relativePath = await storePickedVideo(picked.uri);
-      const video = addSourceVideo(db, { relativePath, lengthMs: picked.duration });
-      router.push({ pathname: '/videos/[id]', params: { id: video.id } });
+      const alert = addedAlert(picked.length, outcome);
+      if (alert) Alert.alert(...alert);
     } catch (error) {
-      if (error instanceof NotEnoughSpaceError) {
-        Alert.alert(
-          'Not enough space',
-          `This video needs ${megabytes(error.neededBytes)}, and your iPhone has ${megabytes(error.freeBytes)} free. Free up some space, then add it again.`,
-        );
-      } else {
-        Alert.alert(
-          'AirTime could not add this video',
-          error instanceof Error ? error.message : String(error),
-        );
-      }
+      Alert.alert(
+        'AirTime could not add these videos',
+        error instanceof Error ? error.message : String(error),
+      );
     } finally {
       setAdding(false);
+      setVideos(listSourceVideos(db));
     }
   }
 
@@ -94,9 +91,9 @@ export default function VideosScreen() {
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           icon="plus"
-          accessibilityLabel="Add a video from Photos"
+          accessibilityLabel="Add videos from Photos"
           disabled={adding}
-          onPress={addVideo}
+          onPress={addVideos}
         />
       </Stack.Toolbar>
       <FlatList
@@ -105,16 +102,23 @@ export default function VideosScreen() {
         contentInsetAdjustmentBehavior="automatic"
         data={videos}
         keyExtractor={(video) => String(video.id)}
-        ListHeaderComponent={adding ? <ActivityIndicator style={styles.adding} /> : undefined}
+        ListHeaderComponent={
+          adding ? (
+            <View style={styles.preparing}>
+              <ActivityIndicator />
+              <Text style={[styles.message, { color: colors.text }]}>Preparing Media...</Text>
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           adding ? undefined : (
             <View style={styles.empty}>
               <Text style={[styles.message, { color: colors.text }]}>
                 Add a video from Photos, then mark each Exercise in it as a Clip.
               </Text>
-              <Pressable style={styles.addButton} onPress={addVideo}>
+              <Pressable style={styles.addButton} onPress={addVideos}>
                 <Text style={[styles.addButtonText, { color: colors.primary }]}>
-                  Add a video from Photos
+                  Add videos from Photos
                 </Text>
               </Pressable>
             </View>
@@ -188,13 +192,37 @@ function affected(exercises: ClipExercise[]): string {
   return `${names} will lose ${their} Clip and keep ${their} name, notes and places in Routines. `;
 }
 
+/** The title and message that say which picked videos AirTime could not add, if any. */
+function addedAlert(
+  pickedCount: number,
+  { added, unreadable, notEnoughSpace }: AddedSourceVideos,
+): [string, string] | undefined {
+  if (notEnoughSpace) {
+    const space = `needs ${megabytes(notEnoughSpace.neededBytes)}, and your iPhone has ${megabytes(notEnoughSpace.freeBytes)} free.`;
+    return [
+      'Not enough space',
+      pickedCount === 1
+        ? `This video ${space} Free up some space, then add it again.`
+        : `AirTime added ${added.length} of ${pickedCount} videos. The next video ${space} Free up some space, then add the rest again.`,
+    ];
+  }
+  if (unreadable === 0) return undefined;
+  if (pickedCount === 1) return ['AirTime could not read this video', 'Pick another video and try again.'];
+  return [
+    `AirTime could not add ${unreadable} of ${pickedCount} videos`,
+    added.length === 0
+      ? 'Pick other videos and try again.'
+      : `${added.length === 1 ? 'The other video was' : `The other ${added.length} were`} added. Pick the missing ones again, or pick other videos.`,
+  ];
+}
+
 function megabytes(bytes: number): string {
   return `${Math.ceil(bytes / 1_000_000)} MB`;
 }
 
 const styles = StyleSheet.create({
   list: { padding: 16, gap: 16 },
-  adding: { marginBottom: 16 },
+  preparing: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   empty: { alignItems: 'center', padding: 32, gap: 16, marginTop: 48 },
   message: { textAlign: 'center', fontSize: 15, opacity: 0.6 },
   addButton: { paddingVertical: 12, paddingHorizontal: 16 },
