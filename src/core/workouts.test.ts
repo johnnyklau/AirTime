@@ -186,6 +186,46 @@ describe('the most recent Routine, which the widget offers to start', () => {
     expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
   });
 
+  it('takes the new name when its Routine is renamed', () => {
+    const { db, id, store } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    stopWorkout(db, store, startedAt);
+
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
+
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Lower body' });
+  });
+
+  it('keeps its name when another Routine is renamed', () => {
+    const { db, id, store, plank } = legDay();
+    const rehab = routineWith(db, 'Rehab', [plank]);
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    renameRoutine(db, store, rehab, parsed(parseRoutineName, 'Physio'));
+
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+  });
+
+  it('is none once its Routine is deleted, so the widget offers to create a Routine', () => {
+    const { db, id, store } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    stopWorkout(db, store, startedAt);
+
+    deleteRoutine(db, store, id);
+
+    expect(store.readRecentRoutine()).toBeNull();
+  });
+
+  it('stays when another Routine is deleted', () => {
+    const { db, id, store, plank } = legDay();
+    const rehab = routineWith(db, 'Rehab', [plank]);
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    deleteRoutine(db, store, rehab);
+
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+  });
+
   it('does not change when a start is refused', () => {
     const { db, id, store, plank } = legDay();
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
