@@ -43,6 +43,11 @@ public class WorkoutPositionModule: Module {
             try recentRoutineStore().save(try JSONDecoder().decode(RecentRoutine.self, from: Data(json.utf8)))
             sharedStateChanged()
         }
+
+        Function("clearRecentRoutine") {
+            try recentRoutineStore().clear()
+            sharedStateChanged()
+        }
     }
 
     private func store() throws -> WorkoutStateStore {

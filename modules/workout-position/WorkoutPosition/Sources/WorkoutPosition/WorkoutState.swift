@@ -21,8 +21,24 @@ public struct WorkoutState: Codable, Equatable, Sendable {
     public private(set) var lastTapAtMs: Int64
     public private(set) var finished: Bool
 
+    /// A Workout with no tap for longer than this is no longer running. Matches `untouchedLimitMs` in
+    /// `src/core/workouts.ts`, where the app ends it as stopped early.
+    public static let untouchedLimitMs: Int64 = 3 * 60 * 60 * 1000
+
+    /// Whether Next and Previous still move this Workout at `now`. One that finished or was left
+    /// untouched stays as it is until the app ends it.
+    public func isRunning(at now: Date) -> Bool {
+        !finished && Self.milliseconds(since1970: now) - lastTapAtMs <= Self.untouchedLimitMs
+    }
+
+    /// When this Workout stops running if nobody taps it. It is a second past the limit, so rounding
+    /// to milliseconds never lands on the limit itself.
+    public var stopsRunningAt: Date {
+        Date(timeIntervalSince1970: TimeInterval(lastTapAtMs + Self.untouchedLimitMs) / 1000 + 1)
+    }
+
     public mutating func next(at now: Date) {
-        guard !finished else { return }
+        guard isRunning(at: now) else { return }
         if position == entries.count - 1 {
             finished = true
         } else {
@@ -32,7 +48,7 @@ public struct WorkoutState: Codable, Equatable, Sendable {
     }
 
     public mutating func previous(at now: Date) {
-        guard !finished else { return }
+        guard isRunning(at: now) else { return }
         position = max(position - 1, 0)
         lastTapAtMs = Self.milliseconds(since1970: now)
     }

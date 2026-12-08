@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 
 import { RoutineForm } from '@/components/routine-form';
 import { deleteRoutine, getRoutine, parseRoutineId, renameRoutine, useDatabase } from '@/core';
+import { workoutStateStore } from '@modules/workout-position';
 
 export default function EditRoutineScreen() {
   const db = useDatabase();
@@ -29,7 +30,7 @@ export default function EditRoutineScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          deleteRoutine(db, id);
+          deleteRoutine(db, workoutStateStore, id);
           router.dismissAll();
         },
       },
@@ -40,7 +41,7 @@ export default function EditRoutineScreen() {
     <RoutineForm
       initialName={name}
       onSave={(newName) => {
-        renameRoutine(db, id, newName);
+        renameRoutine(db, workoutStateStore, id, newName);
         router.back();
       }}
     >

@@ -1,7 +1,8 @@
 import type { Database } from './database';
-import type { RecentRoutine } from './recent-routine';
+import { type RecentRoutine, recentRoutine } from './recent-routine';
 import { getRoutine, type RoutineId, type Targets } from './routines';
 import { historyRecords } from './schema';
+import { readOrRemove } from './shared-files';
 import type { SharedWorkoutState } from './shared-workout-state';
 
 /**
@@ -16,6 +17,7 @@ export type WorkoutStateStore = {
   /** Kept apart from the running Workout, so `end` leaves it for the widget's Start button. */
   readRecentRoutine(): RecentRoutine | null;
   saveRecentRoutine(routine: RecentRoutine): void;
+  clearRecentRoutine(): void;
 };
 
 export type StartWorkoutRefusal =
@@ -68,7 +70,7 @@ export function startWorkoutFromLink(
   options: { workoutId: string; now: Date },
 ): SharedWorkoutState | StartWorkoutRefusal {
   const running = reconcileWorkout(db, store, options.now);
-  if (running && store.readRecentRoutine()?.routineId === routineId) return running;
+  if (running && recentRoutine(store)?.routineId === routineId) return running;
   return startWorkout(db, store, routineId, options);
 }
 
@@ -78,14 +80,15 @@ const untouchedLimitMs = 3 * 60 * 60 * 1000;
 /**
  * The running Workout, or `null` when none runs. A Workout that Next finished on its last Entry,
  * in the app or on the lock screen, ends here as finished. One untouched for more than 3 hours
- * before `now` ends here as stopped early. Call it whenever the app shows the Workout.
+ * before `now` ends here as stopped early. A state that cannot be read counts as none and is
+ * removed. Call it whenever the app shows the Workout.
  */
 export function reconcileWorkout(
   db: Database,
   store: WorkoutStateStore,
   now: Date,
 ): SharedWorkoutState | null {
-  const state = store.read();
+  const state = readOrRemove(() => store.read(), () => store.end());
   if (!state) return null;
   if (state.finished) {
     endWorkout(db, store, state, 'finished');

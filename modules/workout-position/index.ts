@@ -15,6 +15,7 @@ type NativeWorkoutPosition = {
   previous(): string | null;
   readRecentRoutine(): string | null;
   saveRecentRoutine(json: string): void;
+  clearRecentRoutine(): void;
 };
 
 const native = requireNativeModule<NativeWorkoutPosition>('WorkoutPosition');
@@ -33,6 +34,7 @@ export const workoutStateStore: WorkoutStateStore = {
     return json === null ? null : recentRoutineSchema.parse(JSON.parse(json));
   },
   saveRecentRoutine: (routine) => native.saveRecentRoutine(JSON.stringify(routine)),
+  clearRecentRoutine: () => native.clearRecentRoutine(),
 };
 
 export function next(): SharedWorkoutState | null {

@@ -1,4 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
   addEntry,
@@ -15,7 +17,6 @@ import {
   parseRoutineName,
   parseTarget,
   reconcileWorkout,
-  recentRoutineSchema,
   removeEntry,
   renameRoutine,
   type RoutineId,
@@ -24,60 +25,16 @@ import {
   startWorkout,
   startWorkoutFromLink,
   stopWorkout,
-  type WorkoutStateStore,
 } from './index';
 import { createTestDatabase } from './test-database';
+import { createTestWorkoutStateStore } from './test-workout-state-store';
 
 const startedAt = new Date('2026-12-03T07:30:00Z');
 const startedAtMs = Date.UTC(2026, 11, 3, 7, 30);
 const minute = 60 * 1000;
 const hour = 60 * minute;
 const later = (ms: number) => new Date(startedAtMs + ms);
-
-/**
- * Keeps the shared state as JSON, as the App Group file does, and parses it on every read.
- * `tapOnLockScreen` and `finishOnLockScreen` stand in for Next and Previous from the Live Activity.
- * `crashOnNextEnd` makes the next `end` throw, as if the app closed just before or just after the
- * state was cleared.
- */
-function memoryStore() {
-  let json: string | null = null;
-  let recentRoutineJson: string | null = null;
-  let crashOnEnd: 'before-clearing' | 'after-clearing' | null = null;
-  const store: WorkoutStateStore = {
-    read: () => (json === null ? null : sharedWorkoutStateSchema.parse(JSON.parse(json))),
-    start: (state) => {
-      json = JSON.stringify(state);
-    },
-    end: () => {
-      const crash = crashOnEnd;
-      crashOnEnd = null;
-      if (crash === 'before-clearing') throw new Error('The app closed');
-      json = null;
-      if (crash === 'after-clearing') throw new Error('The app closed');
-    },
-    readRecentRoutine: () =>
-      recentRoutineJson === null ? null : recentRoutineSchema.parse(JSON.parse(recentRoutineJson)),
-    saveRecentRoutine: (routine) => {
-      recentRoutineJson = JSON.stringify(routine);
-    },
-  };
-  function running() {
-    const state = store.read();
-    if (!state) throw new Error('No Workout is running');
-    return state;
-  }
-  function tapOnLockScreen(position: number, at: Date) {
-    json = JSON.stringify({ ...running(), position, lastTapAtMs: at.getTime() });
-  }
-  function finishOnLockScreen() {
-    json = JSON.stringify({ ...running(), position: running().entries.length - 1, finished: true });
-  }
-  function crashOnNextEnd(when: 'before-clearing' | 'after-clearing') {
-    crashOnEnd = when;
-  }
-  return { store, tapOnLockScreen, finishOnLockScreen, crashOnNextEnd };
-}
+const examples = join(__dirname, '../../modules/workout-position/examples');
 
 function parsed<T>(parse: (text: string) => T | undefined, text: string): T {
   const value = parse(text);
@@ -106,7 +63,7 @@ function legDay() {
   const target = (value: number) => parsed(parseTarget, String(value));
   setTargets(db, first.id, { sets: target(3), reps: target(12), holdSeconds: null });
   setTargets(db, second.id, { sets: target(2), reps: null, holdSeconds: target(30) });
-  return { db, id, squat, plank, chinTuck, ...memoryStore() };
+  return { db, id, squat, plank, chinTuck, ...createTestWorkoutStateStore() };
 }
 
 describe('starting a Workout', () => {
@@ -135,7 +92,7 @@ describe('starting a Workout', () => {
     const started = startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
     const [first, second, third] = getRoutine(db, id)?.entries ?? [];
 
-    renameRoutine(db, id, parsed(parseRoutineName, 'Lower body'));
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
     moveEntry(db, third.id, 0);
     removeEntry(db, second.id);
     setTargets(db, first.id, { sets: null, reps: null, holdSeconds: null });
@@ -229,6 +186,46 @@ describe('the most recent Routine, which the widget offers to start', () => {
     expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
   });
 
+  it('takes the new name when its Routine is renamed', () => {
+    const { db, id, store } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    stopWorkout(db, store, startedAt);
+
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
+
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Lower body' });
+  });
+
+  it('keeps its name when another Routine is renamed', () => {
+    const { db, id, store, plank } = legDay();
+    const rehab = routineWith(db, 'Rehab', [plank]);
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    renameRoutine(db, store, rehab, parsed(parseRoutineName, 'Physio'));
+
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+  });
+
+  it('is none once its Routine is deleted, so the widget offers to create a Routine', () => {
+    const { db, id, store } = legDay();
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+    stopWorkout(db, store, startedAt);
+
+    deleteRoutine(db, store, id);
+
+    expect(store.readRecentRoutine()).toBeNull();
+  });
+
+  it('stays when another Routine is deleted', () => {
+    const { db, id, store, plank } = legDay();
+    const rehab = routineWith(db, 'Rehab', [plank]);
+    startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    deleteRoutine(db, store, rehab);
+
+    expect(store.readRecentRoutine()).toEqual({ routineId: id, routineName: 'Leg day' });
+  });
+
   it('does not change when a start is refused', () => {
     const { db, id, store, plank } = legDay();
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
@@ -290,7 +287,7 @@ describe("the widget's Start link", () => {
   it('refuses a Routine that has no Entries or no longer exists', () => {
     const { db, id, store } = legDay();
     const empty = routineWith(db, 'Empty', []);
-    deleteRoutine(db, id);
+    deleteRoutine(db, store, id);
 
     expect(startWorkoutFromLink(db, store, empty, { workoutId: 'w1', now: startedAt })).toBe(
       'routine-has-no-entries',
@@ -392,13 +389,13 @@ describe('History', () => {
   it('keeps the Routine name from the day of the Workout after a rename and a delete', () => {
     const { db, id, store, finishOnLockScreen } = legDay();
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
-    renameRoutine(db, id, parsed(parseRoutineName, 'Lower body'));
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
     finishOnLockScreen();
     reconcileWorkout(db, store, later(20 * minute));
     const saved = listHistory(db);
 
-    renameRoutine(db, id, parsed(parseRoutineName, 'Legs and core'));
-    deleteRoutine(db, id);
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Legs and core'));
+    deleteRoutine(db, store, id);
 
     expect(saved).toMatchObject([{ routineName: 'Leg day' }]);
     expect(listHistory(db)).toEqual(saved);
@@ -504,6 +501,21 @@ describe('ending a Workout untouched for more than 3 hours', () => {
     ]);
   });
 
+  it('stops at the same moment as Next and Previous in the Swift package', () => {
+    const { db, store } = legDay();
+    const limit = JSON.parse(readFileSync(join(examples, 'untouched/three-hours.json'), 'utf8'));
+    const untouched = sharedWorkoutStateSchema.parse(
+      JSON.parse(readFileSync(join(examples, limit.workout), 'utf8')),
+    );
+    store.start(untouched);
+
+    expect(reconcileWorkout(db, store, new Date(limit.lastRunningAtMs))).toEqual(untouched);
+    expect(reconcileWorkout(db, store, new Date(limit.firstNotRunningAtMs))).toBeNull();
+    expect(listHistory(db)).toMatchObject([
+      { workoutId: untouched.workoutId, outcome: 'stopped_early' },
+    ]);
+  });
+
   it('counts the 3 hours from the last tap, not from the start', () => {
     const { db, id, store, tapOnLockScreen } = legDay();
     startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
@@ -532,5 +544,53 @@ describe('ending a Workout untouched for more than 3 hours', () => {
 
     expect(started).toMatchObject({ workoutId: 'w2' });
     expect(listHistory(db)).toMatchObject([{ workoutId: 'w1', outcome: 'stopped_early' }]);
+  });
+});
+
+describe('a shared file that cannot be read', () => {
+  it('counts a damaged Workout state as no Workout running, and removes it', () => {
+    const { db, store, damageWorkoutState } = legDay();
+    damageWorkoutState();
+
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
+
+    expect(store.read()).toBeNull();
+    expect(listHistory(db)).toEqual([]);
+  });
+
+  it('starts a new Workout in place of a damaged one', () => {
+    const { db, id, store, damageWorkoutState } = legDay();
+    damageWorkoutState();
+
+    const started = startWorkout(db, store, id, { workoutId: 'w1', now: startedAt });
+
+    expect(started).toMatchObject({ workoutId: 'w1', position: 0 });
+    expect(reconcileWorkout(db, store, startedAt)).toEqual(started);
+  });
+
+  it('shows no Workout without the App Group, and does not throw', () => {
+    const { db, store, loseAppGroup } = legDay();
+    loseAppGroup();
+
+    expect(reconcileWorkout(db, store, startedAt)).toBeNull();
+  });
+
+  it('counts a damaged most recent Routine as none, and clears it', () => {
+    const { db, id, store, damageRecentRoutine } = legDay();
+    damageRecentRoutine();
+
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
+
+    expect(store.readRecentRoutine()).toBeNull();
+  });
+
+  it('renames and deletes a Routine without the App Group', () => {
+    const { db, id, store, loseAppGroup } = legDay();
+    loseAppGroup();
+
+    renameRoutine(db, store, id, parsed(parseRoutineName, 'Lower body'));
+    expect(getRoutine(db, id)?.name).toBe('Lower body');
+    deleteRoutine(db, store, id);
+    expect(getRoutine(db, id)).toBeUndefined();
   });
 });

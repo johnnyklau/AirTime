@@ -27,21 +27,28 @@ struct Provider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WorkoutWidgetEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : current())
+        completion(context.isPreview ? placeholder(in: context) : entries().first!)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<WorkoutWidgetEntry>) -> Void) {
         // The app and the Next and Previous intents reload the widget after every change.
-        completion(Timeline(entries: [current()], policy: .never))
+        completion(Timeline(entries: entries(), policy: .never))
     }
 
-    /// Only reads the shared files. Ending a Workout and writing History happen in the app.
-    private func current() -> WorkoutWidgetEntry {
-        WorkoutWidgetEntry(
-            date: .now,
-            content: WorkoutWidgetContent(
-                state: try? WorkoutStateStore.appGroup()?.read(),
-                recentRoutine: try? RecentRoutineStore.appGroup()?.read()))
+    /// What the widget shows now and, for a running Workout, once it stops running untouched, since
+    /// nothing reloads the widget then. Only reads the shared files. Ending a Workout and writing
+    /// History happen in the app.
+    private func entries() -> [WorkoutWidgetEntry] {
+        let state = try? WorkoutStateStore.appGroup()?.read()
+        let recentRoutine = try? RecentRoutineStore.appGroup()?.read()
+        let now = Date.now
+        var dates = [now]
+        if let state, state.isRunning(at: now) { dates.append(state.stopsRunningAt) }
+        return dates.map { date in
+            WorkoutWidgetEntry(
+                date: date,
+                content: WorkoutWidgetContent(state: state, recentRoutine: recentRoutine, at: date))
+        }
     }
 }
 
