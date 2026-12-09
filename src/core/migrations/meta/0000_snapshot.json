@@ -1,0 +1,370 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "d945ed52-0b6c-482c-8255-78b7e3d9dfa8",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "entry": {
+      "name": "entry",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "routine_id": {
+          "name": "routine_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "exercise_id": {
+          "name": "exercise_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sets": {
+          "name": "sets",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reps": {
+          "name": "reps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "hold_seconds": {
+          "name": "hold_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "entry_exercise_id": {
+          "name": "entry_exercise_id",
+          "columns": [
+            "exercise_id"
+          ],
+          "isUnique": false
+        },
+        "entry_position_in_routine": {
+          "name": "entry_position_in_routine",
+          "columns": [
+            "routine_id",
+            "position"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "entry_routine_id_routine_id_fk": {
+          "name": "entry_routine_id_routine_id_fk",
+          "tableFrom": "entry",
+          "tableTo": "routine",
+          "columnsFrom": [
+            "routine_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "entry_exercise_id_exercise_id_fk": {
+          "name": "entry_exercise_id_exercise_id_fk",
+          "tableFrom": "entry",
+          "tableTo": "exercise",
+          "columnsFrom": [
+            "exercise_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "entry_sets_are_positive": {
+          "name": "entry_sets_are_positive",
+          "value": "\"entry\".\"sets\" > 0"
+        },
+        "entry_reps_are_positive": {
+          "name": "entry_reps_are_positive",
+          "value": "\"entry\".\"reps\" > 0"
+        },
+        "entry_hold_seconds_are_positive": {
+          "name": "entry_hold_seconds_are_positive",
+          "value": "\"entry\".\"hold_seconds\" > 0"
+        }
+      }
+    },
+    "exercise": {
+      "name": "exercise",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "source_video_id": {
+          "name": "source_video_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "clip_start_ms": {
+          "name": "clip_start_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "clip_end_ms": {
+          "name": "clip_end_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "photo_relative_path": {
+          "name": "photo_relative_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "exercise_source_video_id": {
+          "name": "exercise_source_video_id",
+          "columns": [
+            "source_video_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "exercise_source_video_id_source_video_id_fk": {
+          "name": "exercise_source_video_id_source_video_id_fk",
+          "tableFrom": "exercise",
+          "tableTo": "source_video",
+          "columnsFrom": [
+            "source_video_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "exercise_name_is_not_blank": {
+          "name": "exercise_name_is_not_blank",
+          "value": "trim(\"exercise\".\"name\") <> ''"
+        },
+        "exercise_clip_is_complete": {
+          "name": "exercise_clip_is_complete",
+          "value": "(\"exercise\".\"source_video_id\" IS NULL AND \"exercise\".\"clip_start_ms\" IS NULL AND \"exercise\".\"clip_end_ms\" IS NULL)\n        OR (\"exercise\".\"source_video_id\" IS NOT NULL AND \"exercise\".\"clip_start_ms\" IS NOT NULL AND \"exercise\".\"clip_end_ms\" IS NOT NULL)"
+        },
+        "exercise_clip_starts_before_end": {
+          "name": "exercise_clip_starts_before_end",
+          "value": "\"exercise\".\"clip_start_ms\" >= 0 AND \"exercise\".\"clip_start_ms\" < \"exercise\".\"clip_end_ms\""
+        },
+        "exercise_has_clip_or_photo_not_both": {
+          "name": "exercise_has_clip_or_photo_not_both",
+          "value": "\"exercise\".\"source_video_id\" IS NULL OR \"exercise\".\"photo_relative_path\" IS NULL"
+        },
+        "exercise_photo_path_is_relative": {
+          "name": "exercise_photo_path_is_relative",
+          "value": "\"exercise\".\"photo_relative_path\" NOT LIKE '/%' AND \"exercise\".\"photo_relative_path\" NOT LIKE 'file:%'"
+        }
+      }
+    },
+    "history_record": {
+      "name": "history_record",
+      "columns": {
+        "workout_id": {
+          "name": "workout_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "routine_name": {
+          "name": "routine_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entries_reached": {
+          "name": "entries_reached",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entries_total": {
+          "name": "entries_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "history_record_outcome_is_known": {
+          "name": "history_record_outcome_is_known",
+          "value": "\"history_record\".\"outcome\" IN ('finished', 'stopped_early')"
+        },
+        "history_record_entries_reached_in_range": {
+          "name": "history_record_entries_reached_in_range",
+          "value": "\"history_record\".\"entries_reached\" BETWEEN 1 AND \"history_record\".\"entries_total\""
+        },
+        "history_record_finished_reached_every_entry": {
+          "name": "history_record_finished_reached_every_entry",
+          "value": "\"history_record\".\"outcome\" <> 'finished' OR \"history_record\".\"entries_reached\" = \"history_record\".\"entries_total\""
+        }
+      }
+    },
+    "routine": {
+      "name": "routine",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "routine_name_is_not_blank": {
+          "name": "routine_name_is_not_blank",
+          "value": "trim(\"routine\".\"name\") <> ''"
+        }
+      }
+    },
+    "source_video": {
+      "name": "source_video",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "relative_path": {
+          "name": "relative_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "length_ms": {
+          "name": "length_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "source_video_path_is_relative": {
+          "name": "source_video_path_is_relative",
+          "value": "\"source_video\".\"relative_path\" NOT LIKE '/%' AND \"source_video\".\"relative_path\" NOT LIKE 'file:%'"
+        },
+        "source_video_length_is_positive": {
+          "name": "source_video_length_is_positive",
+          "value": "\"source_video\".\"length_ms\" > 0"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

@@ -2,42 +2,53 @@
   "expo": {
     "name": "AirTime",
     "slug": "AirTime",
+    "owner": "feeshsushi",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "",
     "scheme": "airtime",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true,
       "bundleIdentifier": "com.feeshsushi.AirTime",
+      "supportsTablet": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
-      }
-    },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#ffffff"
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true
       },
-      "edgeToEdgeEnabled": true
-    },
-    "web": {
-      "bundler": "metro",
-      "output": "static"
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.feeshsushi.AirTime"]
+      }
     },
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-font",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AirTime keeps its own copy of the videos and photos you pick, to mark Clips in videos and show photos on Exercises.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "./plugins/with-local-swift-package.js",
+        {
+          "targets": ["LiveActivity"],
+          "relativePath": "../modules/workout-position/WorkoutPosition",
+          "products": ["WorkoutPosition", "WorkoutLiveActivity"]
+        }
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "reactCompiler": true
     },
     "extra": {
-      "router": {},
       "eas": {
         "projectId": "e71c9f1e-492a-44a5-b74b-e58eefc55c1f"
       }
-    },
-    "owner": "feeshsushi"
+    }
   }
 }
